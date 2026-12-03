@@ -13,17 +13,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Theos and SDK
-        run: |
-          brew install ldid xz
-          git clone --recursive https://github.com $HOME/theos
-          curl -LO https://github.com
-          unzip master.zip
-          mv sdks-master/*.sdk $HOME/theos/sdks/
+      - name: Setup Theos
+        uses: theos/setup-theos@v1
 
       - name: Compile dylib
-        env:
-          THEOS: /Users/runner/theos
         run: |
           make
           mkdir -p output
