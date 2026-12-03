@@ -3,7 +3,7 @@ ARCHS = arm64
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = MyTikTokMod
+TWEAK_NAME = TikTak
 
 MyTikTokMod_FILES = Tweak.x
 MyTikTokMod_CFLAGS = -fobjc-arc
