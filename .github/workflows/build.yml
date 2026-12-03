@@ -1,0 +1,36 @@
+name: Build iOS Tweak
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Theos and SDK
+        run: |
+          brew install ldid xz
+          git clone --recursive https://github.com $HOME/theos
+          curl -LO https://github.com
+          unzip master.zip
+          mv sdks-master/*.sdk $HOME/theos/sdks/
+
+      - name: Compile dylib
+        env:
+          THEOS: /Users/runner/theos
+        run: |
+          make
+          mkdir -p output
+          cp .theos/obj/debug/MyTikTokMod.dylib output/
+
+      - name: Upload dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyTikTokMod-dylib
+          path: output/MyTikTokMod.dylib
