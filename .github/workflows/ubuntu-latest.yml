@@ -8,18 +8,14 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/theos/theos:latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Theos
-        run: |
-          bash -c "$(curl -fsSL https://githubusercontent.com)"
-
       - name: Compile dylib
-        env:
-          THEOS: /home/runner/theos
         run: |
           make
           mkdir -p output
