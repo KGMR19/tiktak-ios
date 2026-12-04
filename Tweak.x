@@ -1,9 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 
-// =========================================================================
-// НАСТРОЙКИ И ХРАНЕНИЕ ДАННЫХ
-// =========================================================================
 static NSString * const kModRegionKey      = @"MyTikTokMod_Region";
 static NSString * const kModMccMncKey      = @"MyTikTokMod_MccMnc";
 static NSString * const kModNoWatermarkKey = @"MyTikTokMod_NoWatermark";
@@ -27,9 +24,6 @@ static BOOL isMaterial3Enabled() {
     return [[NSUserDefaults standardUserDefaults] boolForKey:kModMaterial3Key];
 }
 
-// =========================================================================
-// 1. СМЕНА РЕГИОНА (Сетевой перехват + NSLocale)
-// =========================================================================
 static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     if (!originalURL) return originalURL;
     NSString *urlString = originalURL.absoluteString;
@@ -92,12 +86,8 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
-// =========================================================================
-// 2. СКАЧИВАНИЕ ВИДЕО БЕЗ ВОДЯНЫХ ЗНАКОВ И ЗАПРЕТОВ АВТОРА
-// =========================================================================
 %hook AWEAwemeModel
 
-// Разблокируем кнопку скачивания, даже если автор запретил
 - (BOOL)preventDownload {
     if (isNoWatermarkEnabled()) return NO;
     return %orig;
@@ -110,7 +100,6 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
 %end
 
-// Подменяем ссылку скачивания с водяным знаком на чистый поток без водяного знака
 %hook AWEVideoModel
 
 - (id)downloadURL {
@@ -123,9 +112,6 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
 %end
 
-// =========================================================================
-// 3. ОКНО НАСТРОЕК В СТИЛЕ MATERIAL 3 (MATERIAL YOU)
-// =========================================================================
 @interface ModSettingsViewController : UIViewController
 @end
 
@@ -135,7 +121,6 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [super viewDidLoad];
     
     BOOL m3 = isMaterial3Enabled();
-    // Цветовая палитра Material 3 (Surface & Primary Container) или классический темный iOS
     UIColor *bgColor      = m3 ? [UIColor colorWithRed:0.11 green:0.11 blue:0.13 alpha:1.0] : [UIColor systemBackgroundColor];
     UIColor *cardColor    = m3 ? [UIColor colorWithRed:0.17 green:0.18 blue:0.22 alpha:1.0] : [UIColor secondarySystemBackgroundColor];
     UIColor *accentColor  = m3 ? [UIColor colorWithRed:0.66 green:0.78 blue:1.00 alpha:1.0] : [UIColor systemPinkColor];
@@ -144,14 +129,12 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
     self.view.backgroundColor = bgColor;
 
-    // Заголовок
     UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 24, self.view.bounds.size.width - 90, 34)];
     titleLabel.text = m3 ? @"MyTikTokMod • Material 3" : @"Настройки MyTikTokMod";
     titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
     titleLabel.textColor = m3 ? accentColor : [UIColor labelColor];
     [self.view addSubview:titleLabel];
 
-    // Кнопка закрытия
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     closeBtn.frame = CGRectMake(self.view.bounds.size.width - 56, 22, 36, 36);
     [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
@@ -162,13 +145,11 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [closeBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:closeBtn];
 
-    // Карточка 1: Переключатели функций
     UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, self.view.bounds.size.width - 32, 130)];
     card1.backgroundColor = cardColor;
     card1.layer.cornerRadius = cornerRadius;
     [self.view addSubview:card1];
 
-    // Переключатель: Без водяных знаков
     UILabel *wmLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 18, 220, 28)];
     wmLabel.text = @"Скачивание без водяных знаков";
     wmLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
@@ -181,7 +162,6 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [wmSwitch addTarget:self action:@selector(wmChanged:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:wmSwitch];
 
-    // Переключатель: Тема Material 3
     UILabel *m3Label = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, 220, 28)];
     m3Label.text = @"Дизайн окна Material 3";
     m3Label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
@@ -194,7 +174,6 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [m3Switch addTarget:self action:@selector(m3Changed:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:m3Switch];
 
-    // Карточка 2: Выбор региона
     UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 222, self.view.bounds.size.width - 32, 340)];
     card2.backgroundColor = cardColor;
     card2.layer.cornerRadius = cornerRadius;
@@ -225,3 +204,90 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
         btn.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
         
         BOOL isSelected = [getTargetRegion() isEqualToString:reg[@"code"]];
+        btn.backgroundColor = isSelected ? accentColor : pillColor;
+        [btn setTitleColor:(isSelected && m3 ? [UIColor blackColor] : [UIColor whiteColor]) forState:UIControlStateNormal];
+        btn.layer.cornerRadius = m3 ? 20.0 : 10.0;
+        btn.tag = i;
+        [btn addTarget:self action:@selector(regionButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [card2 addSubview:btn];
+    }
+}
+
+- (void)wmChanged:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModNoWatermarkKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+- (void)m3Changed:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModMaterial3Key];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    [self.view.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
+    [self viewDidLoad];
+}
+
+- (void)regionButtonTapped:(UIButton *)sender {
+    NSArray *codes = @[@"US", @"DE", @"GB", @"KZ", @"BY", @"JP"];
+    NSArray *mccs  = @[@"310410", @"26201", @"23415", @"40101", @"25701", @"44010"];
+    
+    [[NSUserDefaults standardUserDefaults] setObject:codes[sender.tag] forKey:kModRegionKey];
+Используйте код с осторожностью.
+[[NSUserDefaults standardUserDefaults] setObject:mccs[sender.tag] forKey:kModMccMncKey];
+[[NSUserDefaults standardUserDefaults] synchronize];
+[self.view.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
+[self viewDidLoad];
+}
+• (void)closeTapped {
+[self dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+static void openModSettings() {
+UIWindow *keyWindow = nil;
+for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+if (scene.activationState == UISceneActivationStateForegroundActive && [scene isKindOfClass:[UIWindowScene class]]) {
+UIWindowScene *windowScene = (UIWindowScene *)scene;
+for (UIWindow *window in windowScene.windows) {
+if (window.isKeyWindow) {
+keyWindow = window;
+break;
+}
+}
+}
+}
+UIViewController *rootVC = keyWindow.rootViewController;
+while (rootVC.presentedViewController) {
+rootVC = rootVC.presentedViewController;
+}
+if (!rootVC) return;
+ModSettingsViewController *settingsVC = [[ModSettingsViewController alloc] init];
+settingsVC.modalPresentationStyle = UIModalPresentationPageSheet;
+[rootVC presentViewController:settingsVC animated:YES completion:nil];
+}
+%hook AWEUserProfileViewController
+• (void)viewDidAppear:(BOOL)animated {
+%orig;
+if (![self.view viewWithTag:998877]) {
+UIButton *modBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+modBtn.tag = 998877;
+modBtn.frame = CGRectMake(16, 54, 92, 34);
+[modBtn setTitle:@"⚙ Mod M3" forState:UIControlStateNormal];
+modBtn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+modBtn.backgroundColor = [UIColor colorWithRed:0.24 green:0.28 blue:0.38 alpha:0.92];
+[modBtn setTitleColor:[UIColor colorWithRed:0.66 green:0.78 blue:1.00 alpha:1.0] forState:UIControlStateNormal];
+modBtn.layer.cornerRadius = 17;
+[modBtn addTarget:self action:@selector(openModFromProfile) forControlEvents:UIControlEventTouchUpInside];
+[self.view addSubview:modBtn];
+}
+}
+%new
+• (void)openModFromProfile {
+openModSettings();
+}
+%end
+%hook UIWindow
+• (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event {
+%orig;
+if (motion == UIEventSubtypeMotionShake) {
+openModSettings();
+}
+}
+%end
