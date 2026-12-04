@@ -2,6 +2,17 @@
 #import <Foundation/Foundation.h>
 #import <os/lock.h>
 
+@interface AWEAwemeModel : NSObject
+@end
+
+@interface AWEVideoModel : NSObject
+- (id)playURL;
+@end
+
+@interface AWEUserProfileViewController : UIViewController
+- (void)openModFromProfile;
+@end
+
 static NSString * const kModRegionKey      = @"MyTikTokMod_Region";
 static NSString * const kModMccMncKey      = @"MyTikTokMod_MccMnc";
 static NSString * const kModNoWatermarkKey = @"MyTikTokMod_NoWatermark";
@@ -146,7 +157,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     if (isNoWatermarkEnabled()) {
         @try {
             if ([self respondsToSelector:@selector(playURL)]) {
-                id cleanURL = [self performSelector:@selector(playURL)];
+                id cleanURL = [self playURL];
                 if (cleanURL) return cleanURL;
             } else {
                 id cleanURL = [self valueForKey:@"playURL"];
@@ -269,18 +280,22 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
     for (NSInteger i = 0; i < (NSInteger)regions.count; i++) {
         NSDictionary *reg = regions[i];
-        UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
-        btn.frame = CGRectMake(16, 50 + i * 46, card2.bounds.size.width - 32, 40);
-        [btn setTitle:reg[@"name"] forState:UIControlStateNormal];
-        btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-        btn.titleEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 0);
-        btn.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-
         BOOL isSelected = [currentRegion isEqualToString:reg[@"code"]];
-        btn.backgroundColor = isSelected ? accentColor : pillColor;
         UIColor *btnTextColor = isSelected ? (m3 ? [UIColor blackColor] : [UIColor whiteColor]) : textColor;
-        [btn setTitleColor:btnTextColor forState:UIControlStateNormal];
-        btn.layer.cornerRadius = m3 ? 20.0 : 10.0;
+
+        UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+        config.attributedTitle = [[NSAttributedString alloc] initWithString:reg[@"name"]
+                                                                 attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightMedium],
+            NSForegroundColorAttributeName: btnTextColor
+        }];
+        config.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 0, 16);
+        config.background.backgroundColor = isSelected ? accentColor : pillColor;
+        config.background.cornerRadius = m3 ? 20.0 : 10.0;
+
+        UIButton *btn = [UIButton buttonWithConfiguration:config primaryAction:nil];
+        btn.frame = CGRectMake(16, 50 + i * 46, card2.bounds.size.width - 32, 40);
+        btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
         btn.tag = i;
         [btn addTarget:self action:@selector(regionButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
         [card2 addSubview:btn];
