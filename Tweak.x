@@ -15,29 +15,33 @@
 - (void)openModFromProfile;
 @end
 
-static NSString * const kModRegionKey      = @"TikTak_Region";
-static NSString * const kModMccMncKey      = @"TikTak_MccMnc";
-static NSString * const kModNoWatermarkKey = @"TikTak_NoWatermark";
-static NSString * const kModMaterial3Key   = @"TikTak_Material3";
+static NSString * const kModRegionKey       = @"TikTak_Region";
+static NSString * const kModMccMncKey       = @"TikTak_MccMnc";
+static NSString * const kModNoWatermarkKey  = @"TikTak_NoWatermark";
+static NSString * const kModRegionSpoofKey  = @"TikTak_RegionSpoof";
+static NSString * const kModGlobalM3GrayKey = @"TikTak_GlobalM3Gray";
 
 static os_unfair_lock gSettingsLock = OS_UNFAIR_LOCK_INIT;
 static NSString *gTargetRegion = @"US";
 static NSString *gTargetMccMnc = @"310410";
-static BOOL gNoWatermark = YES;
-static BOOL gMaterial3 = YES;
+static BOOL gNoWatermark  = YES;
+static BOOL gRegionSpoof  = YES;
+static BOOL gGlobalM3Gray = YES;
 
 static void refreshSettingsCache(void) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *region = [defaults stringForKey:kModRegionKey] ?: @"US";
     NSString *mcc    = [defaults stringForKey:kModMccMncKey] ?: @"310410";
-    BOOL noWM        = ([defaults objectForKey:kModNoWatermarkKey] == nil) ? YES : [defaults boolForKey:kModNoWatermarkKey];
-    BOOL m3          = ([defaults objectForKey:kModMaterial3Key] == nil) ? YES : [defaults boolForKey:kModMaterial3Key];
+    BOOL noWM        = ([defaults objectForKey:kModNoWatermarkKey]  == nil) ? YES : [defaults boolForKey:kModNoWatermarkKey];
+    BOOL spoof       = ([defaults objectForKey:kModRegionSpoofKey]  == nil) ? YES : [defaults boolForKey:kModRegionSpoofKey];
+    BOOL m3Gray      = ([defaults objectForKey:kModGlobalM3GrayKey] == nil) ? YES : [defaults boolForKey:kModGlobalM3GrayKey];
 
     os_unfair_lock_lock(&gSettingsLock);
     gTargetRegion = [region copy];
     gTargetMccMnc = [mcc copy];
     gNoWatermark  = noWM;
-    gMaterial3    = m3;
+    gRegionSpoof  = spoof;
+    gGlobalM3Gray = m3Gray;
     os_unfair_lock_unlock(&gSettingsLock);
 }
 
@@ -62,21 +66,82 @@ static BOOL isNoWatermarkEnabled(void) {
     return val;
 }
 
-static BOOL isMaterial3Enabled(void) {
+static BOOL isRegionSpoofEnabled(void) {
     os_unfair_lock_lock(&gSettingsLock);
-    BOOL val = gMaterial3;
+    BOOL val = gRegionSpoof;
     os_unfair_lock_unlock(&gSettingsLock);
     return val;
 }
 
+static BOOL isGlobalM3GrayEnabled(void) {
+    os_unfair_lock_lock(&gSettingsLock);
+    BOOL val = gGlobalM3Gray;
+    os_unfair_lock_unlock(&gSettingsLock);
+    return val;
+}
+
+// --- Палитра Material 3 Gray ---
+
+static UIColor *m3BgColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.08 green:0.08 blue:0.09 alpha:1.0]; }); // #141416
+    return c;
+}
+
+static UIColor *m3SurfaceColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.12 green:0.12 blue:0.14 alpha:1.0]; }); // #1F1F23
+    return c;
+}
+
+static UIColor *m3PillColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.17 green:0.17 blue:0.19 alpha:1.0]; }); // #2B2B30
+    return c;
+}
+
+static UIColor *m3AccentColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.83 green:0.83 blue:0.86 alpha:1.0]; }); // #D4D4DC
+    return c;
+}
+
+static UIColor *m3MutedColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.56 green:0.56 blue:0.60 alpha:1.0]; }); // #8E8E99
+    return c;
+}
+
+static UIColor *m3TextColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.94 green:0.94 blue:0.96 alpha:1.0]; }); // #F0F0F5
+    return c;
+}
+
+// --- Подмена региона (с исключением авторизации /passport/) ---
+
 static NSURL *rewriteTikTokURL(NSURL *originalURL) {
-    if (!originalURL || originalURL.query.length == 0) return originalURL;
+    if (!isRegionSpoofEnabled() || !originalURL || originalURL.query.length == 0) return originalURL;
 
     NSString *host = originalURL.host;
     if (!host) return originalURL;
     if (![host containsString:@"tiktokv.com"] &&
         ![host containsString:@"musical.ly"] &&
         ![host containsString:@"byteoversea.com"]) {
+        return originalURL;
+    }
+
+    // Не трогаем запросы входа/авторизации, чтобы не ломать подпись сессии
+    NSString *path = originalURL.path ?: @"";
+    if ([path containsString:@"/passport/"] ||
+        [path containsString:@"/login"] ||
+        [path containsString:@"/oauth"]) {
         return originalURL;
     }
 
@@ -133,15 +198,18 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
 %hook NSLocale
 - (NSString *)countryCode {
+    if (!isRegionSpoofEnabled()) return %orig;
     return getTargetRegion();
 }
 - (id)objectForKey:(NSLocaleKey)key {
-    if ([NSLocaleCountryCode isEqual:key]) {
+    if (isRegionSpoofEnabled() && [NSLocaleCountryCode isEqual:key]) {
         return getTargetRegion();
     }
     return %orig;
 }
 %end
+
+// --- Разблокировка скачивания без водяного знака ---
 
 %hook AWEAwemeModel
 - (BOOL)preventDownload {
@@ -166,12 +234,107 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
                 if (cleanURL) return cleanURL;
             }
         } @catch (NSException *exception) {
-            // Игнорируем, если в новой версии TikTok свойство переименовали
         }
     }
     return %orig;
 }
 %end
+
+// --- Глобальная тема Material 3 Gray для всего TikTok ---
+
+%hook UIColor
++ (UIColor *)systemBackgroundColor {
+    if (isGlobalM3GrayEnabled()) return m3BgColor();
+    return %orig;
+}
++ (UIColor *)secondarySystemBackgroundColor {
+    if (isGlobalM3GrayEnabled()) return m3SurfaceColor();
+    return %orig;
+}
++ (UIColor *)tertiarySystemBackgroundColor {
+    if (isGlobalM3GrayEnabled()) return m3PillColor();
+    return %orig;
+}
++ (UIColor *)systemGroupedBackgroundColor {
+    if (isGlobalM3GrayEnabled()) return m3BgColor();
+    return %orig;
+}
++ (UIColor *)secondarySystemGroupedBackgroundColor {
+    if (isGlobalM3GrayEnabled()) return m3SurfaceColor();
+    return %orig;
+}
++ (UIColor *)tertiarySystemGroupedBackgroundColor {
+    if (isGlobalM3GrayEnabled()) return m3PillColor();
+    return %orig;
+}
+%end
+
+%hook UITabBar
+- (void)didMoveToWindow {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        UITabBarAppearance *appearance = [[UITabBarAppearance alloc] init];
+        [appearance configureWithOpaqueBackground];
+        appearance.backgroundColor = m3BgColor();
+        appearance.shadowColor = m3PillColor();
+        self.standardAppearance = appearance;
+        self.scrollEdgeAppearance = appearance;
+        self.tintColor = m3AccentColor();
+        self.unselectedItemTintColor = m3MutedColor();
+    }
+}
+%end
+
+%hook UINavigationBar
+- (void)didMoveToWindow {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
+        [appearance configureWithOpaqueBackground];
+        appearance.backgroundColor = m3BgColor();
+        appearance.shadowColor = [UIColor clearColor];
+        appearance.titleTextAttributes = @{NSForegroundColorAttributeName: m3TextColor()};
+        appearance.largeTitleTextAttributes = @{NSForegroundColorAttributeName: m3TextColor()};
+        self.standardAppearance = appearance;
+        self.scrollEdgeAppearance = appearance;
+        self.tintColor = m3AccentColor();
+    }
+}
+%end
+
+%hook UITableView
+- (void)didMoveToWindow {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        if (self.backgroundColor && ![self.backgroundColor isEqual:[UIColor clearColor]]) {
+            self.backgroundColor = m3BgColor();
+        }
+        self.separatorColor = m3PillColor();
+    }
+}
+%end
+
+%hook UISwitch
+- (void)didMoveToWindow {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        self.onTintColor = m3AccentColor();
+        self.thumbTintColor = m3BgColor();
+    }
+}
+%end
+
+%hook UIAlertController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        self.view.tintColor = m3AccentColor();
+    }
+}
+%end
+
+// --- Окно настроек TikTak (Material 3 Gray) ---
 
 @interface ModSettingsViewController : UIViewController
 @property (nonatomic, strong) UIScrollView *scrollView;
@@ -181,6 +344,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     [self rebuildUI];
 }
 
@@ -194,13 +358,12 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 - (void)rebuildUI {
     [self.view.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
 
-    BOOL m3 = isMaterial3Enabled();
-    UIColor *bgColor     = m3 ? [UIColor colorWithRed:0.11 green:0.11 blue:0.13 alpha:1.0] : [UIColor systemBackgroundColor];
-    UIColor *cardColor   = m3 ? [UIColor colorWithRed:0.17 green:0.18 blue:0.22 alpha:1.0] : [UIColor secondarySystemBackgroundColor];
-    UIColor *accentColor = m3 ? [UIColor colorWithRed:0.66 green:0.78 blue:1.00 alpha:1.0] : [UIColor systemPinkColor];
-    UIColor *pillColor   = m3 ? [UIColor colorWithRed:0.24 green:0.28 blue:0.38 alpha:1.0] : [UIColor tertiarySystemFillColor];
-    UIColor *textColor   = m3 ? [UIColor whiteColor] : [UIColor labelColor];
-    CGFloat cornerRadius = m3 ? 28.0 : 12.0;
+    UIColor *bgColor     = m3BgColor();
+    UIColor *cardColor   = m3SurfaceColor();
+    UIColor *pillColor   = m3PillColor();
+    UIColor *accentColor = m3AccentColor();
+    UIColor *textColor   = m3TextColor();
+    CGFloat cornerRadius = 28.0;
 
     self.view.backgroundColor = bgColor;
 
@@ -212,9 +375,9 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [self.view addSubview:self.scrollView];
 
     UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 24, width - 90, 34)];
-    titleLabel.text = m3 ? @"TikTak • Material 3" : @"Настройки TikTak";
+    titleLabel.text = @"TikTak • Material 3";
     titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
-    titleLabel.textColor = m3 ? accentColor : [UIColor labelColor];
+    titleLabel.textColor = accentColor;
     [self.scrollView addSubview:titleLabel];
 
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -227,7 +390,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [closeBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:closeBtn];
 
-    UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, width - 32, 130)];
+    UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, width - 32, 188)];
     card1.backgroundColor = cardColor;
     card1.layer.cornerRadius = cornerRadius;
     [self.scrollView addSubview:card1];
@@ -242,19 +405,35 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     UISwitch *wmSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 16, 51, 31)];
     wmSwitch.on = isNoWatermarkEnabled();
     wmSwitch.onTintColor = accentColor;
+    wmSwitch.thumbTintColor = bgColor;
     [wmSwitch addTarget:self action:@selector(wmChanged:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:wmSwitch];
 
-    UILabel *m3Label = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, card1.bounds.size.width - 100, 28)];
-    m3Label.text = @"Дизайн окна Material 3";
+    UILabel *spoofLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, card1.bounds.size.width - 100, 28)];
+    spoofLabel.text = @"Подмена региона (выкл. для входа)";
+    spoofLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    spoofLabel.textColor = textColor;
+    spoofLabel.adjustsFontSizeToFitWidth = YES;
+    [card1 addSubview:spoofLabel];
+
+    UISwitch *spoofSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 74, 51, 31)];
+    spoofSwitch.on = isRegionSpoofEnabled();
+    spoofSwitch.onTintColor = accentColor;
+    spoofSwitch.thumbTintColor = bgColor;
+    [spoofSwitch addTarget:self action:@selector(spoofChanged:) forControlEvents:UIControlEventValueChanged];
+    [card1 addSubview:spoofSwitch];
+
+    UILabel *m3Label = [[UILabel alloc] initWithFrame:CGRectMake(20, 134, card1.bounds.size.width - 100, 28)];
+    m3Label.text = @"Material 3 Gray для всего TikTok";
     m3Label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     m3Label.textColor = textColor;
     m3Label.adjustsFontSizeToFitWidth = YES;
     [card1 addSubview:m3Label];
 
-    UISwitch *m3Switch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 74, 51, 31)];
-    m3Switch.on = m3;
+    UISwitch *m3Switch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 132, 51, 31)];
+    m3Switch.on = isGlobalM3GrayEnabled();
     m3Switch.onTintColor = accentColor;
+    m3Switch.thumbTintColor = bgColor;
     [m3Switch addTarget:self action:@selector(m3Changed:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:m3Switch];
 
@@ -268,7 +447,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     ];
 
     CGFloat card2Height = 64.0 + regions.count * 46.0;
-    UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 222, width - 32, card2Height)];
+    UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 280, width - 32, card2Height)];
     card2.backgroundColor = cardColor;
     card2.layer.cornerRadius = cornerRadius;
     [self.scrollView addSubview:card2];
@@ -283,7 +462,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     for (NSInteger i = 0; i < (NSInteger)regions.count; i++) {
         NSDictionary *reg = regions[i];
         BOOL isSelected = [currentRegion isEqualToString:reg[@"code"]];
-        UIColor *btnTextColor = isSelected ? (m3 ? [UIColor blackColor] : [UIColor whiteColor]) : textColor;
+        UIColor *btnTextColor = isSelected ? bgColor : textColor;
 
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
         config.attributedTitle = [[NSAttributedString alloc] initWithString:reg[@"name"]
@@ -293,7 +472,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
         }];
         config.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 0, 16);
         config.background.backgroundColor = isSelected ? accentColor : pillColor;
-        config.background.cornerRadius = m3 ? 20.0 : 10.0;
+        config.background.cornerRadius = 20.0;
 
         UIButton *btn = [UIButton buttonWithConfiguration:config primaryAction:nil];
         btn.frame = CGRectMake(16, 50 + i * 46, card2.bounds.size.width - 32, 40);
@@ -311,8 +490,13 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     refreshSettingsCache();
 }
 
+- (void)spoofChanged:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModRegionSpoofKey];
+    refreshSettingsCache();
+}
+
 - (void)m3Changed:(UISwitch *)sender {
-    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModMaterial3Key];
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModGlobalM3GrayKey];
     refreshSettingsCache();
     [self rebuildUI];
 }
@@ -374,14 +558,17 @@ static void openModSettings(void) {
 
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
+    if (isGlobalM3GrayEnabled()) {
+        self.view.backgroundColor = m3BgColor();
+    }
     UIButton *modBtn = (UIButton *)[self.view viewWithTag:998877];
     if (!modBtn) {
         modBtn = [UIButton buttonWithType:UIButtonTypeSystem];
         modBtn.tag = 998877;
         [modBtn setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
         modBtn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-        modBtn.backgroundColor = [UIColor colorWithRed:0.24 green:0.28 blue:0.38 alpha:0.92];
-        [modBtn setTitleColor:[UIColor colorWithRed:0.66 green:0.78 blue:1.00 alpha:1.0] forState:UIControlStateNormal];
+        modBtn.backgroundColor = m3PillColor();
+        [modBtn setTitleColor:m3AccentColor() forState:UIControlStateNormal];
         modBtn.layer.cornerRadius = 17;
         [modBtn addTarget:self action:@selector(openModFromProfile) forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:modBtn];
@@ -409,6 +596,18 @@ static void openModSettings(void) {
 %end
 
 %hook UIWindow
+- (void)makeKeyAndVisible {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    }
+}
+- (void)becomeKeyWindow {
+    %orig;
+    if (isGlobalM3GrayEnabled()) {
+        self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    }
+}
 - (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event {
     %orig;
     if (motion == UIEventSubtypeMotionShake) {
