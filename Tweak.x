@@ -23,7 +23,7 @@ static os_unfair_lock gSettingsLock = OS_UNFAIR_LOCK_INIT;
 static NSString *gTargetRegion = @"US";
 static NSString *gTargetMccMnc = @"310410";
 static BOOL gNoWatermark  = YES;
-static BOOL gRegionSpoof  = NO; // Выключено по умолчанию, чтобы не мешать входу
+static BOOL gRegionSpoof  = NO;
 static BOOL gGlobalM3Gray = YES;
 
 static void openModSettings(void);
@@ -110,6 +110,13 @@ static UIColor *m3AccentColor(void) {
     return c;
 }
 
+static UIColor *m3SwitchOnColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.48 green:0.50 blue:0.54 alpha:1.0]; }); // #7A7F8A
+    return c;
+}
+
 static UIColor *m3MutedColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
@@ -137,6 +144,23 @@ static BOOL isOpaqueDarkColor(UIColor *color) {
     return NO;
 }
 
+static BOOL isOpaqueLightColor(UIColor *color) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if ([color getRed:&r green:&g blue:&b alpha:&a]) {
+        return (a >= 0.95 && r > 0.87 && g > 0.87 && b > 0.87);
+    }
+    CGFloat w = 0;
+    if ([color getWhite:&w alpha:&a]) {
+        return (a >= 0.95 && w > 0.87);
+    }
+    return NO;
+}
+
+static BOOL isDarkOrLightBg(UIColor *color) {
+    return isOpaqueDarkColor(color) || isOpaqueLightColor(color);
+}
+
 static BOOL isExcludedClass(const char *clsName) {
     if (!clsName) return YES;
     return (strstr(clsName, "Play") != NULL ||
@@ -152,9 +176,6 @@ static BOOL isExcludedClass(const char *clsName) {
             strstr(clsName, "Render") != NULL ||
             strstr(clsName, "Feed") != NULL ||
             strstr(clsName, "Captcha") != NULL ||
-            strstr(clsName, "Passport") != NULL ||
-            strstr(clsName, "Login") != NULL ||
-            strstr(clsName, "Auth") != NULL ||
             strstr(clsName, "WebView") != NULL);
 }
 
@@ -373,7 +394,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
     });
 }
 
-// --- Глобальная тема Material 3 Gray ---
+// --- Глобальная тема Material 3 Gray (для тёмного и светлого TikTok) ---
 
 %hook UIColor
 + (UIColor *)systemBackgroundColor {
@@ -406,43 +427,69 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || !isGlobalM3GrayEnabled()) return;
-    if ([self isKindOfClass:[TikTakFloatingButton class]]) return;
+    if ([self isKindOfClass:[TikTakFloatingButton class]] ||
+        [self isKindOfClass:[UIImageView class]] ||
+        [self isKindOfClass:[UILabel class]] ||
+        [self isKindOfClass:[UISwitch class]]) {
+        return;
+    }
+
+    // Пропускаем тонкие линии/индикаторы (чтобы не сломать полосу прогресса видео)
+    if (self.bounds.size.width <= 30.0 || self.bounds.size.height <= 24.0) return;
 
     const char *clsName = class_getName([self class]);
-    if (!clsName) return;
+    if (!clsName || isExcludedClass(clsName)) return;
 
-    if (strstr(clsName, "TabBar") != NULL) {
-        if (isOpaqueDarkColor(self.backgroundColor)) {
-            self.backgroundColor = m3BgColor();
-        }
+    if (!isDarkOrLightBg(self.backgroundColor)) return;
+
+    if (strstr(clsName, "TabBar") != NULL ||
+        strstr(clsName, "NavBar") != NULL ||
+        strstr(clsName, "NavigationBar") != NULL) {
+        self.backgroundColor = m3BgColor();
         return;
     }
 
-    if (strstr(clsName, "NavBar") != NULL || strstr(clsName, "NavigationBar") != NULL) {
-        if (isOpaqueDarkColor(self.backgroundColor)) {
-            self.backgroundColor = m3BgColor();
-        }
-        return;
-    }
-
-    if (strstr(clsName, "Comment") != NULL && isOpaqueDarkColor(self.backgroundColor)) {
+    if (strstr(clsName, "Comment") != NULL || strstr(clsName, "Sheet") != NULL) {
         self.backgroundColor = m3SurfaceColor();
-        if (self.bounds.size.height > 200) {
+        if (self.bounds.size.height > 200.0) {
             self.layer.cornerRadius = 24.0;
             self.layer.masksToBounds = YES;
         }
         return;
     }
 
-    if ((strncmp(clsName, "AWE", 3) == 0 || strncmp(clsName, "TTK", 3) == 0) &&
-        !isExcludedClass(clsName) &&
-        isOpaqueDarkColor(self.backgroundColor)) {
+    if (strstr(clsName, "Cell") != NULL && self.bounds.size.height < 140.0) {
+        self.backgroundColor = m3SurfaceColor();
+        self.layer.cornerRadius = 16.0;
+        self.layer.masksToBounds = YES;
+        return;
+    }
+
+    if (strncmp(clsName, "AWE", 3) == 0 || strncmp(clsName, "TTK", 3) == 0) {
         CGFloat h = self.bounds.size.height;
-        if (h > 40.0 && h < 140.0) {
-            self.backgroundColor = m3SurfaceColor();
-        } else {
-            self.backgroundColor = m3BgColor();
-        }
+        self.backgroundColor = (h > 40.0 && h < 130.0) ? m3SurfaceColor() : m3BgColor();
+    }
+}
+%end
+
+%hook UILabel
+- (void)setTextColor:(UIColor *)textColor {
+    if (isGlobalM3GrayEnabled() &&
+        isOpaqueDarkColor(textColor) &&
+        !isOpaqueLightColor(self.backgroundColor) &&
+        !isOpaqueLightColor(self.superview.backgroundColor)) {
+        %orig(m3TextColor());
+        return;
+    }
+    %orig;
+}
+- (void)didMoveToWindow {
+    %orig;
+    if (!self.window || !isGlobalM3GrayEnabled()) return;
+    if (isOpaqueDarkColor(self.textColor) &&
+        !isOpaqueLightColor(self.backgroundColor) &&
+        !isOpaqueLightColor(self.superview.backgroundColor)) {
+        self.textColor = m3TextColor();
     }
 }
 %end
@@ -456,7 +503,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
     if (!clsName || strncmp(clsName, "UI", 2) == 0) return;
     if (isExcludedClass(clsName)) return;
 
-    if (isOpaqueDarkColor(self.view.backgroundColor)) {
+    if (isDarkOrLightBg(self.view.backgroundColor)) {
         self.view.backgroundColor = m3BgColor();
     }
 }
@@ -499,10 +546,19 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 - (void)didMoveToWindow {
     %orig;
     if (isGlobalM3GrayEnabled()) {
-        if (isOpaqueDarkColor(self.backgroundColor)) {
+        if (isDarkOrLightBg(self.backgroundColor)) {
             self.backgroundColor = m3BgColor();
         }
         self.separatorColor = m3PillColor();
+    }
+}
+%end
+
+%hook UITableViewCell
+- (void)didMoveToWindow {
+    %orig;
+    if (isGlobalM3GrayEnabled() && isDarkOrLightBg(self.backgroundColor)) {
+        self.backgroundColor = m3SurfaceColor();
     }
 }
 %end
@@ -511,8 +567,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 - (void)didMoveToWindow {
     %orig;
     if (isGlobalM3GrayEnabled()) {
-        self.onTintColor = m3AccentColor();
-        self.thumbTintColor = m3BgColor();
+        self.onTintColor = m3SwitchOnColor();
     }
 }
 %end
@@ -561,12 +616,13 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 - (void)rebuildUI {
     [self.view.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
 
-    UIColor *bgColor     = m3BgColor();
-    UIColor *cardColor   = m3SurfaceColor();
-    UIColor *pillColor   = m3PillColor();
-    UIColor *accentColor = m3AccentColor();
-    UIColor *textColor   = m3TextColor();
-    CGFloat cornerRadius = 28.0;
+    UIColor *bgColor       = m3BgColor();
+    UIColor *cardColor     = m3SurfaceColor();
+    UIColor *pillColor     = m3PillColor();
+    UIColor *accentColor   = m3AccentColor();
+    UIColor *switchOnColor = m3SwitchOnColor();
+    UIColor *textColor     = m3TextColor();
+    CGFloat cornerRadius   = 28.0;
 
     self.view.backgroundColor = bgColor;
 
@@ -607,8 +663,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 
     UISwitch *wmSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 16, 51, 31)];
     wmSwitch.on = isNoWatermarkEnabled();
-    wmSwitch.onTintColor = accentColor;
-    wmSwitch.thumbTintColor = bgColor;
+    wmSwitch.onTintColor = switchOnColor;
     [wmSwitch addTarget:self action:@selector(wmChanged:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:wmSwitch];
 
@@ -621,8 +676,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 
     UISwitch *spoofSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 74, 51, 31)];
     spoofSwitch.on = isRegionSpoofEnabled();
-    spoofSwitch.onTintColor = accentColor;
-    spoofSwitch.thumbTintColor = bgColor;
+    spoofSwitch.onTintColor = switchOnColor;
     [spoofSwitch addTarget:self action:@selector(spoofChanged:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:spoofSwitch];
 
@@ -635,8 +689,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 
     UISwitch *m3Switch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 132, 51, 31)];
     m3Switch.on = isGlobalM3GrayEnabled();
-    m3Switch.onTintColor = accentColor;
-    m3Switch.thumbTintColor = bgColor;
+    m3Switch.onTintColor = switchOnColor;
     [m3Switch addTarget:self action:@selector(m3Changed:) forControlEvents:UIControlEventValueChanged];
     [card1 addSubview:m3Switch];
 
