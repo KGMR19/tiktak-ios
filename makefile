@@ -7,6 +7,6 @@ TWEAK_NAME = MyTikTokMod
 
 MyTikTokMod_FILES = Tweak.x
 MyTikTokMod_CFLAGS = -fobjc-arc
-MyTikTokMod_FRAMEWORKS = UIKit CoreTelephony
+MyTikTokMod_FRAMEWORKS = UIKit Foundation
 
 include $(THEOS_MAKE_PATH)/tweak.mk
