@@ -16,8 +16,12 @@
 static NSString * const kModRegionKey       = @"TikTak_Region";
 static NSString * const kModMccMncKey       = @"TikTak_MccMnc";
 static NSString * const kModNoWatermarkKey  = @"TikTak_NoWatermark";
+static NSString * const kModAdBlockKey      = @"TikTak_AdBlock";
+static NSString * const kModNoDoubleTapKey  = @"TikTak_NoDoubleTap";
+static NSString * const kModNoHapticsKey    = @"TikTak_NoHaptics";
 static NSString * const kModRegionSpoofKey  = @"TikTak_RegionSpoof";
 static NSString * const kModGlobalM3GrayKey = @"TikTak_GlobalM3Gray";
+static NSString * const kModCompactBtnKey   = @"TikTak_CompactBtn";
 
 static const NSInteger kModSettingsViewTag = 778899;
 
@@ -25,25 +29,59 @@ static os_unfair_lock gSettingsLock = OS_UNFAIR_LOCK_INIT;
 static NSString *gTargetRegion = @"US";
 static NSString *gTargetMccMnc = @"310410";
 static BOOL gNoWatermark  = YES;
+static BOOL gAdBlock      = YES;
+static BOOL gNoDoubleTap  = NO;
+static BOOL gNoHaptics    = NO;
 static BOOL gRegionSpoof  = NO;
 static BOOL gGlobalM3Gray = YES;
+static BOOL gCompactBtn   = NO;
 
 static void openModSettings(void);
+
+static NSArray<NSDictionary<NSString *, NSString *> *> *allRegions(void) {
+    static NSArray *list = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        list = @[
+            @{@"name": @"🇺🇸 США (US)",            @"code": @"US", @"mcc": @"310410"},
+            @{@"name": @"🇩🇪 Германия (DE)",       @"code": @"DE", @"mcc": @"26201"},
+            @{@"name": @"🇬🇧 Великобритания (GB)", @"code": @"GB", @"mcc": @"23415"},
+            @{@"name": @"🇫🇷 Франция (FR)",        @"code": @"FR", @"mcc": @"20801"},
+            @{@"name": @"🇯🇵 Япония (JP)",         @"code": @"JP", @"mcc": @"44010"},
+            @{@"name": @"🇰🇷 Южная Корея (KR)",    @"code": @"KR", @"mcc": @"45005"},
+            @{@"name": @"🇨🇦 Канада (CA)",         @"code": @"CA", @"mcc": @"302720"},
+            @{@"name": @"🇵🇱 Польша (PL)",         @"code": @"PL", @"mcc": @"26001"},
+            @{@"name": @"🇹🇷 Турция (TR)",         @"code": @"TR", @"mcc": @"28601"},
+            @{@"name": @"🇰🇿 Казахстан (KZ)",      @"code": @"KZ", @"mcc": @"40101"},
+            @{@"name": @"🇧🇾 Беларусь (BY)",       @"code": @"BY", @"mcc": @"25701"},
+            @{@"name": @"🇺🇦 Украина (UA)",        @"code": @"UA", @"mcc": @"25501"}
+        ];
+    });
+    return list;
+}
 
 static void refreshSettingsCache(void) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *region = [defaults stringForKey:kModRegionKey] ?: @"US";
     NSString *mcc    = [defaults stringForKey:kModMccMncKey] ?: @"310410";
     BOOL noWM        = ([defaults objectForKey:kModNoWatermarkKey]  == nil) ? YES : [defaults boolForKey:kModNoWatermarkKey];
+    BOOL adBlock     = ([defaults objectForKey:kModAdBlockKey]      == nil) ? YES : [defaults boolForKey:kModAdBlockKey];
+    BOOL noDouble    = ([defaults objectForKey:kModNoDoubleTapKey]  == nil) ? NO  : [defaults boolForKey:kModNoDoubleTapKey];
+    BOOL noHaptics   = ([defaults objectForKey:kModNoHapticsKey]    == nil) ? NO  : [defaults boolForKey:kModNoHapticsKey];
     BOOL spoof       = ([defaults objectForKey:kModRegionSpoofKey]  == nil) ? NO  : [defaults boolForKey:kModRegionSpoofKey];
     BOOL m3Gray      = ([defaults objectForKey:kModGlobalM3GrayKey] == nil) ? YES : [defaults boolForKey:kModGlobalM3GrayKey];
+    BOOL compact     = ([defaults objectForKey:kModCompactBtnKey]   == nil) ? NO  : [defaults boolForKey:kModCompactBtnKey];
 
     os_unfair_lock_lock(&gSettingsLock);
     gTargetRegion = [region copy];
     gTargetMccMnc = [mcc copy];
     gNoWatermark  = noWM;
+    gAdBlock      = adBlock;
+    gNoDoubleTap  = noDouble;
+    gNoHaptics    = noHaptics;
     gRegionSpoof  = spoof;
     gGlobalM3Gray = m3Gray;
+    gCompactBtn   = compact;
     os_unfair_lock_unlock(&gSettingsLock);
 }
 
@@ -68,6 +106,27 @@ static BOOL isNoWatermarkEnabled(void) {
     return val;
 }
 
+static BOOL isAdBlockEnabled(void) {
+    os_unfair_lock_lock(&gSettingsLock);
+    BOOL val = gAdBlock;
+    os_unfair_lock_unlock(&gSettingsLock);
+    return val;
+}
+
+static BOOL isNoDoubleTapEnabled(void) {
+    os_unfair_lock_lock(&gSettingsLock);
+    BOOL val = gNoDoubleTap;
+    os_unfair_lock_unlock(&gSettingsLock);
+    return val;
+}
+
+static BOOL isNoHapticsEnabled(void) {
+    os_unfair_lock_lock(&gSettingsLock);
+    BOOL val = gNoHaptics;
+    os_unfair_lock_unlock(&gSettingsLock);
+    return val;
+}
+
 static BOOL isRegionSpoofEnabled(void) {
     os_unfair_lock_lock(&gSettingsLock);
     BOOL val = gRegionSpoof;
@@ -78,6 +137,13 @@ static BOOL isRegionSpoofEnabled(void) {
 static BOOL isGlobalM3GrayEnabled(void) {
     os_unfair_lock_lock(&gSettingsLock);
     BOOL val = gGlobalM3Gray;
+    os_unfair_lock_unlock(&gSettingsLock);
+    return val;
+}
+
+static BOOL isCompactBtnEnabled(void) {
+    os_unfair_lock_lock(&gSettingsLock);
+    BOOL val = gCompactBtn;
     os_unfair_lock_unlock(&gSettingsLock);
     return val;
 }
@@ -170,6 +236,19 @@ static BOOL isDarkOrLightBg(UIColor *color) {
     return isOpaqueDarkColor(color) || isOpaqueLightColor(color);
 }
 
+static BOOL isColorVisuallyDark(UIColor *color) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if ([color getRed:&r green:&g blue:&b alpha:&a]) {
+        return (a >= 0.85 && ((r + g + b) / 3.0) < 0.35);
+    }
+    CGFloat w = 0;
+    if ([color getWhite:&w alpha:&a]) {
+        return (a >= 0.85 && w < 0.35);
+    }
+    return NO;
+}
+
 static BOOL isDarkOrMutedGrayText(UIColor *color, BOOL *isPureDark) {
     if (!color) return NO;
     CGFloat r = 0, g = 0, b = 0, a = 0;
@@ -177,7 +256,6 @@ static BOOL isDarkOrMutedGrayText(UIColor *color, BOOL *isPureDark) {
         if (a < 0.45) return NO;
         CGFloat maxC = MAX(r, MAX(g, b));
         CGFloat minC = MIN(r, MIN(g, b));
-        // Не трогаем цветные тексты (красные ошибки, синие ссылки)
         if (maxC - minC > 0.15) return NO;
         CGFloat lum = (r + g + b) / 3.0;
         if (lum < 0.25) {
@@ -214,7 +292,8 @@ static BOOL isInsideModSettings(UIView *view) {
     return NO;
 }
 
-static BOOL effectiveBackgroundIsLight(UIView *view) {
+// Возвращает YES только если под элементом реально подтверждён тёмный фон
+static BOOL effectiveBackgroundIsDark(UIView *view) {
     UIView *cur = view;
     for (int i = 0; i < 8 && cur != nil; i++) {
         UIColor *bg = cur.backgroundColor;
@@ -223,7 +302,7 @@ static BOOL effectiveBackgroundIsLight(UIView *view) {
             CGFloat w = 0;
             BOOL got = [bg getRed:&r green:&g blue:&b alpha:&a] || [bg getWhite:&w alpha:&a];
             if (got && a >= 0.85) {
-                return isOpaqueLightColor(bg);
+                return isColorVisuallyDark(bg);
             }
         }
         cur = cur.superview;
@@ -247,6 +326,21 @@ static BOOL isExcludedClass(const char *clsName) {
             strstr(clsName, "Feed") != NULL ||
             strstr(clsName, "Captcha") != NULL ||
             strstr(clsName, "WebView") != NULL);
+}
+
+static void refreshLabelsInsideView(UIView *root, int depth) {
+    if (!root || depth > 2) return;
+    for (UIView *sub in root.subviews) {
+        if ([sub isKindOfClass:[UILabel class]]) {
+            UILabel *lbl = (UILabel *)sub;
+            BOOL pureDark = NO;
+            if (isDarkOrMutedGrayText(lbl.textColor, &pureDark) && effectiveBackgroundIsDark(lbl)) {
+                lbl.textColor = pureDark ? m3TextColor() : m3SecondaryTextColor();
+            }
+        } else if (sub.subviews.count > 0) {
+            refreshLabelsInsideView(sub, depth + 1);
+        }
+    }
 }
 
 // --- Подмена региона ---
@@ -338,7 +432,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
-// --- Разблокировка скачивания ---
+// --- Скачивание без водяных знаков + AdBlock ---
 
 %hook AWEAwemeModel
 - (BOOL)preventDownload {
@@ -347,6 +441,14 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 - (BOOL)allowDownload {
     if (isNoWatermarkEnabled()) return YES;
+    return %orig;
+}
+- (BOOL)isAds {
+    if (isAdBlockEnabled()) return NO;
+    return %orig;
+}
+- (BOOL)isAd {
+    if (isAdBlockEnabled()) return NO;
     return %orig;
 }
 %end
@@ -369,10 +471,38 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
+// --- Отключение вибрации (Haptics) ---
+
+%hook UIImpactFeedbackGenerator
+- (void)impactOccurred {
+    if (isNoHapticsEnabled()) return;
+    %orig;
+}
+- (void)impactOccurredWithIntensity:(CGFloat)intensity {
+    if (isNoHapticsEnabled()) return;
+    %orig;
+}
+%end
+
+%hook UINotificationFeedbackGenerator
+- (void)notificationOccurred:(UINotificationFeedbackType)notificationType {
+    if (isNoHapticsEnabled()) return;
+    %orig;
+}
+%end
+
+%hook UISelectionFeedbackGenerator
+- (void)selectionChanged {
+    if (isNoHapticsEnabled()) return;
+    %orig;
+}
+%end
+
 // --- Плавающая кнопка TikTak ---
 
 @interface TikTakFloatingButton : UIButton
 + (instancetype)sharedButton;
+- (void)applyStyle;
 @end
 
 @implementation TikTakFloatingButton
@@ -383,14 +513,13 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     dispatch_once(&once, ^{
         btn = [TikTakFloatingButton buttonWithType:UIButtonTypeSystem];
         btn.frame = CGRectMake(16, 110, 88, 34);
-        [btn setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
         btn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
         btn.backgroundColor = [m3PillColor() colorWithAlphaComponent:0.92];
         [btn setTitleColor:m3AccentColor() forState:UIControlStateNormal];
-        btn.layer.cornerRadius = 17;
         btn.layer.borderWidth = 1.0;
         btn.layer.borderColor = [m3MutedColor() colorWithAlphaComponent:0.35].CGColor;
         btn.layer.zPosition = 9999;
+        [btn applyStyle];
 
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
         if ([defaults objectForKey:@"TikTak_BtnX"] && [defaults objectForKey:@"TikTak_BtnY"]) {
@@ -405,6 +534,24 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
         [btn addGestureRecognizer:pan];
     });
     return btn;
+}
+
+- (void)applyStyle {
+    CGPoint oldCenter = self.center;
+    if (isCompactBtnEnabled()) {
+        self.bounds = CGRectMake(0, 0, 38, 38);
+        [self setTitle:@"⚙" forState:UIControlStateNormal];
+        self.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+        self.layer.cornerRadius = 19;
+    } else {
+        self.bounds = CGRectMake(0, 0, 88, 34);
+        [self setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
+        self.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+        self.layer.cornerRadius = 17;
+    }
+    if (oldCenter.x > 0 && oldCenter.y > 0) {
+        self.center = oldCenter;
+    }
 }
 
 - (void)buttonTapped {
@@ -464,7 +611,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
     });
 }
 
-// --- Глобальная тема Material 3 Gray ---
+// --- Глобальная тема Material 3 Gray + отключение двойного тапа ---
 
 static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     if (!view || !isDarkOrLightBg(currentColor)) return nil;
@@ -538,6 +685,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
         UIColor *mapped = targetM3ColorForView(self, backgroundColor);
         if (mapped) {
             %orig(mapped);
+            refreshLabelsInsideView(self, 0);
             return;
         }
     }
@@ -545,10 +693,34 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
 }
 - (void)didMoveToWindow {
     %orig;
+    if (!self.window) return;
+
+    const char *clsName = class_getName([self class]);
+    if (isNoDoubleTapEnabled() && clsName &&
+        (strstr(clsName, "Interaction") != NULL || strstr(clsName, "Aweme") != NULL || strstr(clsName, "Feed") != NULL)) {
+        for (UIGestureRecognizer *gr in self.gestureRecognizers) {
+            if ([gr isKindOfClass:[UITapGestureRecognizer class]] &&
+                ((UITapGestureRecognizer *)gr).numberOfTapsRequired == 2) {
+                gr.enabled = NO;
+            }
+        }
+    }
+
+    if (isGlobalM3GrayEnabled()) {
+        UIColor *mapped = targetM3ColorForView(self, self.backgroundColor);
+        if (mapped) {
+            self.backgroundColor = mapped;
+            refreshLabelsInsideView(self, 0);
+        }
+    }
+}
+- (void)layoutSubviews {
+    %orig;
     if (!self.window || !isGlobalM3GrayEnabled()) return;
     UIColor *mapped = targetM3ColorForView(self, self.backgroundColor);
     if (mapped) {
         self.backgroundColor = mapped;
+        refreshLabelsInsideView(self, 0);
     }
 }
 %end
@@ -559,8 +731,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     if (isGlobalM3GrayEnabled() &&
         !isInsideModSettings(self) &&
         isDarkOrMutedGrayText(textColor, &pureDark) &&
-        !isOpaqueLightColor(self.backgroundColor) &&
-        !effectiveBackgroundIsLight(self.superview)) {
+        effectiveBackgroundIsDark(self)) {
         %orig(pureDark ? m3TextColor() : m3SecondaryTextColor());
         return;
     }
@@ -570,8 +741,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     if (isGlobalM3GrayEnabled() &&
         attributedText.length > 0 &&
         !isInsideModSettings(self) &&
-        !isOpaqueLightColor(self.backgroundColor) &&
-        !effectiveBackgroundIsLight(self.superview)) {
+        effectiveBackgroundIsDark(self)) {
         NSMutableAttributedString *mutableAttr = [attributedText mutableCopy];
         [mutableAttr enumerateAttribute:NSForegroundColorAttributeName
                                 inRange:NSMakeRange(0, mutableAttr.length)
@@ -593,7 +763,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || !isGlobalM3GrayEnabled() || isInsideModSettings(self)) return;
-    if (isOpaqueLightColor(self.backgroundColor) || effectiveBackgroundIsLight(self.superview)) return;
+    if (!effectiveBackgroundIsDark(self)) return;
 
     BOOL pureDark = NO;
     if (isDarkOrMutedGrayText(self.textColor, &pureDark)) {
@@ -606,7 +776,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || !isGlobalM3GrayEnabled() || isInsideModSettings(self)) return;
-    if (!effectiveBackgroundIsLight(self)) {
+    if (effectiveBackgroundIsDark(self)) {
         BOOL pureDark = NO;
         if (isDarkOrMutedGrayText(self.textColor, &pureDark)) {
             self.textColor = m3TextColor();
@@ -627,6 +797,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
 
     if (isDarkOrLightBg(self.view.backgroundColor)) {
         self.view.backgroundColor = m3BgColor();
+        refreshLabelsInsideView(self.view, 0);
     }
 }
 - (void)viewDidLayoutSubviews {
@@ -639,6 +810,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
 
     if (isDarkOrLightBg(self.view.backgroundColor)) {
         self.view.backgroundColor = m3BgColor();
+        refreshLabelsInsideView(self.view, 0);
     }
 }
 %end
@@ -693,6 +865,7 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     %orig;
     if (isGlobalM3GrayEnabled() && isDarkOrLightBg(self.backgroundColor)) {
         self.backgroundColor = m3SurfaceColor();
+        refreshLabelsInsideView(self.contentView, 0);
     }
 }
 %end
@@ -715,6 +888,41 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     }
 }
 %end
+
+// --- Очистка кэша ---
+
+static NSString *clearAppCache(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    unsigned long long freedBytes = 0;
+
+    NSMutableArray<NSString *> *dirs = [NSMutableArray array];
+    NSString *cachesDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    if (cachesDir) [dirs addObject:cachesDir];
+    NSString *tmpDir = NSTemporaryDirectory();
+    if (tmpDir) [dirs addObject:tmpDir];
+
+    for (NSString *dir in dirs) {
+        NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:dir error:nil];
+        for (NSString *item in items) {
+            NSString *fullPath = [dir stringByAppendingPathComponent:item];
+            NSDictionary *attrs = [fm attributesOfItemAtPath:fullPath error:nil];
+            if ([attrs.fileType isEqualToString:NSFileTypeDirectory]) {
+                NSDirectoryEnumerator *en = [fm enumeratorAtPath:fullPath];
+                NSString *sub = nil;
+                while ((sub = [en nextObject])) {
+                    NSDictionary *subAttrs = [fm attributesOfItemAtPath:[fullPath stringByAppendingPathComponent:sub] error:nil];
+                    freedBytes += subAttrs.fileSize;
+                }
+            } else {
+                freedBytes += attrs.fileSize;
+            }
+            [fm removeItemAtPath:fullPath error:nil];
+        }
+    }
+
+    double mb = (double)freedBytes / (1024.0 * 1024.0);
+    return [NSString stringWithFormat:@"Очищено %.1f МБ кэша", mb];
+}
 
 // --- Окно настроек TikTak (Material 3 Gray) ---
 
@@ -748,16 +956,30 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     }
 }
 
+- (void)addSwitchRowInCard:(UIView *)card y:(CGFloat)y title:(NSString *)title on:(BOOL)isOn action:(SEL)action {
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(20, y + 2, card.bounds.size.width - 100, 28)];
+    lbl.text = title;
+    lbl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    lbl.textColor = m3TextColor();
+    lbl.adjustsFontSizeToFitWidth = YES;
+    [card addSubview:lbl];
+
+    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(card.bounds.size.width - 70, y, 51, 31)];
+    sw.on = isOn;
+    sw.onTintColor = m3SwitchOnColor();
+    [sw addTarget:self action:action forControlEvents:UIControlEventValueChanged];
+    [card addSubview:sw];
+}
+
 - (void)rebuildUI {
     [self.view.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
 
-    UIColor *bgColor       = m3BgColor();
-    UIColor *cardColor     = m3SurfaceColor();
-    UIColor *pillColor     = m3PillColor();
-    UIColor *accentColor   = m3AccentColor();
-    UIColor *switchOnColor = m3SwitchOnColor();
-    UIColor *textColor     = m3TextColor();
-    CGFloat cornerRadius   = 28.0;
+    UIColor *bgColor     = m3BgColor();
+    UIColor *cardColor   = m3SurfaceColor();
+    UIColor *pillColor   = m3PillColor();
+    UIColor *accentColor = m3AccentColor();
+    UIColor *textColor   = m3TextColor();
+    CGFloat cornerRadius = 28.0;
 
     self.view.backgroundColor = bgColor;
 
@@ -784,61 +1006,35 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     [closeBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:closeBtn];
 
-    UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, width - 32, 188)];
+    UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, width - 32, 408)];
     card1.backgroundColor = cardColor;
     card1.layer.cornerRadius = cornerRadius;
     [self.scrollView addSubview:card1];
 
-    UILabel *wmLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 18, card1.bounds.size.width - 100, 28)];
-    wmLabel.text = @"Скачивание без водяных знаков";
-    wmLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    wmLabel.textColor = textColor;
-    wmLabel.adjustsFontSizeToFitWidth = YES;
-    [card1 addSubview:wmLabel];
+    [self addSwitchRowInCard:card1 y:16  title:@"Скачивание без водяных знаков"      on:isNoWatermarkEnabled() action:@selector(wmChanged:)];
+    [self addSwitchRowInCard:card1 y:72  title:@"Блокировка рекламы в ленте"        on:isAdBlockEnabled()     action:@selector(adChanged:)];
+    [self addSwitchRowInCard:card1 y:128 title:@"Отключить лайк двойным тапом"      on:isNoDoubleTapEnabled() action:@selector(doubleTapChanged:)];
+    [self addSwitchRowInCard:card1 y:184 title:@"Отключить вибрацию (Haptics)"      on:isNoHapticsEnabled()   action:@selector(hapticsChanged:)];
+    [self addSwitchRowInCard:card1 y:240 title:@"Подмена региона (вкл. после входа)" on:isRegionSpoofEnabled() action:@selector(spoofChanged:)];
+    [self addSwitchRowInCard:card1 y:296 title:@"Material 3 Gray для всего TikTok"  on:isGlobalM3GrayEnabled() action:@selector(m3Changed:)];
+    [self addSwitchRowInCard:card1 y:352 title:@"Компактная кнопка (только ⚙)"      on:isCompactBtnEnabled()  action:@selector(compactChanged:)];
 
-    UISwitch *wmSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 16, 51, 31)];
-    wmSwitch.on = isNoWatermarkEnabled();
-    wmSwitch.onTintColor = switchOnColor;
-    [wmSwitch addTarget:self action:@selector(wmChanged:) forControlEvents:UIControlEventValueChanged];
-    [card1 addSubview:wmSwitch];
+    UIButtonConfiguration *cacheConfig = [UIButtonConfiguration plainButtonConfiguration];
+    cacheConfig.attributedTitle = [[NSAttributedString alloc] initWithString:@"🗑 Очистить кэш TikTok"
+                                                                  attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold],
+        NSForegroundColorAttributeName: textColor
+    }];
+    cacheConfig.background.backgroundColor = pillColor;
+    cacheConfig.background.cornerRadius = 24.0;
+    UIButton *clearBtn = [UIButton buttonWithConfiguration:cacheConfig primaryAction:nil];
+    clearBtn.frame = CGRectMake(16, 498, width - 32, 48);
+    [clearBtn addTarget:self action:@selector(clearCacheTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:clearBtn];
 
-    UILabel *spoofLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, card1.bounds.size.width - 100, 28)];
-    spoofLabel.text = @"Подмена региона (вкл. после входа)";
-    spoofLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    spoofLabel.textColor = textColor;
-    spoofLabel.adjustsFontSizeToFitWidth = YES;
-    [card1 addSubview:spoofLabel];
-
-    UISwitch *spoofSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 74, 51, 31)];
-    spoofSwitch.on = isRegionSpoofEnabled();
-    spoofSwitch.onTintColor = switchOnColor;
-    [spoofSwitch addTarget:self action:@selector(spoofChanged:) forControlEvents:UIControlEventValueChanged];
-    [card1 addSubview:spoofSwitch];
-
-    UILabel *m3Label = [[UILabel alloc] initWithFrame:CGRectMake(20, 134, card1.bounds.size.width - 100, 28)];
-    m3Label.text = @"Material 3 Gray для всего TikTok";
-    m3Label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    m3Label.textColor = textColor;
-    m3Label.adjustsFontSizeToFitWidth = YES;
-    [card1 addSubview:m3Label];
-
-    UISwitch *m3Switch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 132, 51, 31)];
-    m3Switch.on = isGlobalM3GrayEnabled();
-    m3Switch.onTintColor = switchOnColor;
-    [m3Switch addTarget:self action:@selector(m3Changed:) forControlEvents:UIControlEventValueChanged];
-    [card1 addSubview:m3Switch];
-
-    NSArray *regions = @[
-        @{@"name": @"🇺🇸 США (US)",            @"code": @"US", @"mcc": @"310410"},
-        @{@"name": @"🇩🇪 Германия (DE)",       @"code": @"DE", @"mcc": @"26201"},
-        @{@"name": @"🇬🇧 Великобритания (GB)", @"code": @"GB", @"mcc": @"23415"},
-        @{@"name": @"🇰🇿 Казахстан (KZ)",      @"code": @"KZ", @"mcc": @"40101"},
-        @{@"name": @"🇧🇾 Беларусь (BY)",       @"code": @"BY", @"mcc": @"25701"},
-        @{@"name": @"🇯🇵 Япония (JP)",         @"code": @"JP", @"mcc": @"44010"}
-    ];
-
+    NSArray<NSDictionary<NSString *, NSString *> *> *regions = allRegions();
     CGFloat card2Height = 64.0 + regions.count * 46.0;
-    UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 280, width - 32, card2Height)];
+    UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 560, width - 32, card2Height)];
     card2.backgroundColor = cardColor;
     card2.layer.cornerRadius = cornerRadius;
     [self.scrollView addSubview:card2];
@@ -881,6 +1077,21 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     refreshSettingsCache();
 }
 
+- (void)adChanged:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModAdBlockKey];
+    refreshSettingsCache();
+}
+
+- (void)doubleTapChanged:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModNoDoubleTapKey];
+    refreshSettingsCache();
+}
+
+- (void)hapticsChanged:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModNoHapticsKey];
+    refreshSettingsCache();
+}
+
 - (void)spoofChanged:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModRegionSpoofKey];
     refreshSettingsCache();
@@ -892,14 +1103,29 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
     [self rebuildUI];
 }
 
-- (void)regionButtonTapped:(UIButton *)sender {
-    NSArray *codes = @[@"US", @"DE", @"GB", @"KZ", @"BY", @"JP"];
-    NSArray *mccs  = @[@"310410", @"26201", @"23415", @"40101", @"25701", @"44010"];
-    if (sender.tag < 0 || sender.tag >= (NSInteger)codes.count) return;
+- (void)compactChanged:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModCompactBtnKey];
+    refreshSettingsCache();
+    [[TikTakFloatingButton sharedButton] applyStyle];
+}
 
+- (void)clearCacheTapped {
+    NSString *msg = clearAppCache();
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"TikTak"
+                                                                   message:msg
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)regionButtonTapped:(UIButton *)sender {
+    NSArray<NSDictionary<NSString *, NSString *> *> *regions = allRegions();
+    if (sender.tag < 0 || sender.tag >= (NSInteger)regions.count) return;
+
+    NSDictionary *reg = regions[sender.tag];
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    [defaults setObject:codes[sender.tag] forKey:kModRegionKey];
-    [defaults setObject:mccs[sender.tag]  forKey:kModMccMncKey];
+    [defaults setObject:reg[@"code"] forKey:kModRegionKey];
+    [defaults setObject:reg[@"mcc"]  forKey:kModMccMncKey];
     refreshSettingsCache();
     [self rebuildUI];
 }
