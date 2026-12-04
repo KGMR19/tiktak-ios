@@ -1,4 +1,4 @@
-name: Build and Inject TikTok IPA
+name: Build and Inject TikTak IPA
 
 on:
   workflow_dispatch:
@@ -21,9 +21,9 @@ jobs:
         run: |
           make -j$(sysctl -n hw.ncpu)
           mkdir -p output
-          find .theos/obj -name "MyTikTokMod.dylib" -exec cp {} output/ \;
+          find .theos/obj -name "TikTak.dylib" -exec cp {} output/ \;
           echo "=== Проверка зависимостей dylib ==="
-          otool -L output/MyTikTokMod.dylib
+          otool -L output/TikTak.dylib
 
       - name: Download base IPA from Release
         env:
@@ -44,21 +44,25 @@ jobs:
           test -n "$APP_DIR"
           EXEC_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_DIR/Info.plist")
 
+          # Меняем имя иконки на экране iPhone на TikTak (удалите эти 2 строки, если хотите оставить TikTok)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName TikTak" "$APP_DIR/Info.plist" || \
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string TikTak" "$APP_DIR/Info.plist"
+
           mkdir -p "$APP_DIR/Frameworks"
-          cp ../output/MyTikTokMod.dylib "$APP_DIR/Frameworks/MyTikTokMod.dylib"
-          install_name_tool -id "@executable_path/Frameworks/MyTikTokMod.dylib" "$APP_DIR/Frameworks/MyTikTokMod.dylib"
+          cp ../output/TikTak.dylib "$APP_DIR/Frameworks/TikTak.dylib"
+          install_name_tool -id "@executable_path/Frameworks/TikTak.dylib" "$APP_DIR/Frameworks/TikTak.dylib"
 
           codesign --remove-signature "$APP_DIR/$EXEC_NAME" || true
-          ../insert_dylib_bin --all-yes --inplace "@executable_path/Frameworks/MyTikTokMod.dylib" "$APP_DIR/$EXEC_NAME"
+          ../insert_dylib_bin --all-yes --inplace "@executable_path/Frameworks/TikTak.dylib" "$APP_DIR/$EXEC_NAME"
 
           echo "=== Проверка инъекции в бинарник ==="
-          otool -L "$APP_DIR/$EXEC_NAME" | grep MyTikTokMod
+          otool -L "$APP_DIR/$EXEC_NAME" | grep TikTak
 
-          zip -qry ../output/TikTok_MyTikTokMod.ipa Payload
+          zip -qry ../output/TikTak.ipa Payload
 
       - name: Upload patched IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TikTok-MyTikTokMod-ipa
-          path: output/TikTok_MyTikTokMod.ipa
+          name: TikTak-ipa
+          path: output/TikTak.ipa
           if-no-files-found: error
