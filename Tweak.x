@@ -1119,7 +1119,6 @@ static NSString *clearAppCache(void) {
     self.scrollView.showsVerticalScrollIndicator = NO;
     [self.view addSubview:self.scrollView];
 
-    // --- Hero Header Card ---
     UIView *heroCard = [[UIView alloc] initWithFrame:CGRectMake(16, 22, width - 32, 110)];
     heroCard.backgroundColor = cardColor;
     heroCard.layer.cornerRadius = 28.0;
@@ -1160,7 +1159,6 @@ static NSString *clearAppCache(void) {
     [closeBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [heroCard addSubview:closeBtn];
 
-    // Статус-чипы
     UIView *chipRow = [[UIView alloc] initWithFrame:CGRectMake(16, 72, heroCard.bounds.size.width - 32, 24)];
     [heroCard addSubview:chipRow];
 
@@ -1172,7 +1170,6 @@ static NSString *clearAppCache(void) {
     [chipRow addSubview:chip2];
     [chipRow addSubview:chip3];
 
-    // --- Секция 1: Видео и лента ---
     CGFloat yCursor = CGRectGetMaxY(heroCard.frame) + 18;
     [self.scrollView addSubview:[self makeSectionHeader:@"ВИДЕО И ЛЕНТА" x:24 y:yCursor]];
     yCursor += 24;
@@ -1186,7 +1183,6 @@ static NSString *clearAppCache(void) {
     [self addM3SwitchRowInCard:cardVideo y:60  icon:@"eye.slash.fill"         title:@"Блокировка рекламы"         subtitle:@"Убирает спонсорские ролики из ленты"  on:isAdBlockEnabled()     action:@selector(adChanged:)        showDivider:YES];
     [self addM3SwitchRowInCard:cardVideo y:120 icon:@"hand.tap.fill"          title:@"Без лайка двойным тапом"    subtitle:@"Защита от случайных лайков"          on:isNoDoubleTapEnabled() action:@selector(doubleTapChanged:) showDivider:NO];
 
-    // --- Секция 2: Интерфейс и система ---
     yCursor = CGRectGetMaxY(cardVideo.frame) + 18;
     [self.scrollView addSubview:[self makeSectionHeader:@"ИНТЕРФЕЙС И СИСТЕМА" x:24 y:yCursor]];
     yCursor += 24;
@@ -1201,7 +1197,6 @@ static NSString *clearAppCache(void) {
     [self addM3SwitchRowInCard:cardSys y:120 icon:@"bolt.slash.fill" title:@"Отключить вибрацию"         subtitle:@"Тихий режим без Haptics-откликов"    on:isNoHapticsEnabled()    action:@selector(hapticsChanged:) showDivider:YES];
     [self addM3SwitchRowInCard:cardSys y:180 icon:@"globe"           title:@"Подмена региона"            subtitle:@"Включайте уже после входа в аккаунт" on:isRegionSpoofEnabled()  action:@selector(spoofChanged:)   showDivider:NO];
 
-    // --- Секция 3: Память (Очистка кэша) ---
     yCursor = CGRectGetMaxY(cardSys.frame) + 18;
     [self.scrollView addSubview:[self makeSectionHeader:@"ПАМЯТЬ" x:24 y:yCursor]];
     yCursor += 24;
@@ -1239,7 +1234,6 @@ static NSString *clearAppCache(void) {
     self.cacheSubtitleLabel.userInteractionEnabled = NO;
     [clearCardBtn addSubview:self.cacheSubtitleLabel];
 
-    // --- Секция 4: 2-колоночная сетка регионов ---
     yCursor = CGRectGetMaxY(clearCardBtn.frame) + 18;
     [self.scrollView addSubview:[self makeSectionHeader:[NSString stringWithFormat:@"РЕГИОН ЛЕНТЫ (%@)", getTargetRegion()] x:24 y:yCursor]];
     yCursor += 24;
@@ -1417,6 +1411,21 @@ static void openModSettings(void) {
         self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     }
     attachFloatingButtonToWindow(self);
+}
+%end
+
+%hook NSBundle
+- (NSString *)bundleIdentifier {
+    if (self == [NSBundle mainBundle]) {
+        return @"com.zhiliaoapp.musically";
+    }
+    return %orig;
+}
+- (id)objectForInfoDictionaryKey:(NSString *)key {
+    if (self == [NSBundle mainBundle] && [key isEqualToString:@"CFBundleIdentifier"]) {
+        return @"com.zhiliaoapp.musically";
+    }
+    return %orig;
 }
 %end
 
