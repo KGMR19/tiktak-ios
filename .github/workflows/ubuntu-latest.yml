@@ -7,13 +7,14 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/theos/theos:latest
+    runs-on: macos-14
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Setup Theos
+        uses: waruhachi/theos-action@v2.6.5
 
       - name: Compile dylib
         run: |
