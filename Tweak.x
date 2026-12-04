@@ -1,5 +1,5 @@
 %config(generator=internal)
-#import <UIKit/UIKit.h>
+
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <os/lock.h>
@@ -15,10 +15,10 @@
 - (void)openModFromProfile;
 @end
 
-static NSString * const kModRegionKey      = @"MyTikTokMod_Region";
-static NSString * const kModMccMncKey      = @"MyTikTokMod_MccMnc";
-static NSString * const kModNoWatermarkKey = @"MyTikTokMod_NoWatermark";
-static NSString * const kModMaterial3Key   = @"MyTikTokMod_Material3";
+static NSString * const kModRegionKey      = @"TikTak_Region";
+static NSString * const kModMccMncKey      = @"TikTak_MccMnc";
+static NSString * const kModNoWatermarkKey = @"TikTak_NoWatermark";
+static NSString * const kModMaterial3Key   = @"TikTak_Material3";
 
 static os_unfair_lock gSettingsLock = OS_UNFAIR_LOCK_INIT;
 static NSString *gTargetRegion = @"US";
@@ -212,7 +212,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [self.view addSubview:self.scrollView];
 
     UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 24, width - 90, 34)];
-    titleLabel.text = m3 ? @"MyTikTokMod • Material 3" : @"Настройки MyTikTokMod";
+    titleLabel.text = m3 ? @"TikTak • Material 3" : @"Настройки TikTak";
     titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
     titleLabel.textColor = m3 ? accentColor : [UIColor labelColor];
     [self.scrollView addSubview:titleLabel];
@@ -378,7 +378,7 @@ static void openModSettings(void) {
     if (!modBtn) {
         modBtn = [UIButton buttonWithType:UIButtonTypeSystem];
         modBtn.tag = 998877;
-        [modBtn setTitle:@"⚙ Mod M3" forState:UIControlStateNormal];
+        [modBtn setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
         modBtn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
         modBtn.backgroundColor = [UIColor colorWithRed:0.24 green:0.28 blue:0.38 alpha:0.92];
         [modBtn setTitleColor:[UIColor colorWithRed:0.66 green:0.78 blue:1.00 alpha:1.0] forState:UIControlStateNormal];
@@ -387,7 +387,7 @@ static void openModSettings(void) {
         [self.view addSubview:modBtn];
     }
     CGFloat topOffset = self.view.safeAreaInsets.top > 0 ? self.view.safeAreaInsets.top + 8 : 54;
-    modBtn.frame = CGRectMake(16, topOffset, 92, 34);
+    modBtn.frame = CGRectMake(16, topOffset, 88, 34);
     [self.view bringSubviewToFront:modBtn];
 }
 
@@ -396,7 +396,7 @@ static void openModSettings(void) {
     UIView *modBtn = [self.view viewWithTag:998877];
     if (modBtn) {
         CGFloat topOffset = self.view.safeAreaInsets.top > 0 ? self.view.safeAreaInsets.top + 8 : 54;
-        modBtn.frame = CGRectMake(16, topOffset, 92, 34);
+        modBtn.frame = CGRectMake(16, topOffset, 88, 34);
         [self.view bringSubviewToFront:modBtn];
     }
 }
