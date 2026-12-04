@@ -7,20 +7,20 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Theos
+      - name: Setup Theos on Linux
         uses: theos/setup-theos@v1
 
       - name: Compile dylib
         run: |
           make
           mkdir -p output
-          cp .theos/obj/debug/MyTikTokMod.dylib output/
+          find .theos/obj -name "MyTikTokMod.dylib" -exec cp {} output/ \;
 
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
