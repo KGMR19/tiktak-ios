@@ -1,3 +1,5 @@
+%config(generator=internal)
+#import <UIKit/UIKit.h>
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <os/lock.h>
