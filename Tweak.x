@@ -3,6 +3,8 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <os/lock.h>
+#import <objc/runtime.h>
+#include <string.h>
 
 @interface AWEAwemeModel : NSObject
 @end
@@ -80,51 +82,81 @@ static BOOL isGlobalM3GrayEnabled(void) {
     return val;
 }
 
-// --- Палитра Material 3 Gray ---
+// --- Палитра Material 3 Gray (заметный серый тон) ---
 
 static UIColor *m3BgColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.08 green:0.08 blue:0.09 alpha:1.0]; }); // #141416
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.12 green:0.122 blue:0.135 alpha:1.0]; }); // #1E1F22
     return c;
 }
 
 static UIColor *m3SurfaceColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.12 green:0.12 blue:0.14 alpha:1.0]; }); // #1F1F23
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.17 green:0.176 blue:0.192 alpha:1.0]; }); // #2B2D31
     return c;
 }
 
 static UIColor *m3PillColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.17 green:0.17 blue:0.19 alpha:1.0]; }); // #2B2B30
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.22 green:0.227 blue:0.251 alpha:1.0]; }); // #383A40
     return c;
 }
 
 static UIColor *m3AccentColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.83 green:0.83 blue:0.86 alpha:1.0]; }); // #D4D4DC
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.83 green:0.839 blue:0.863 alpha:1.0]; }); // #D4D6DC
     return c;
 }
 
 static UIColor *m3MutedColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.56 green:0.56 blue:0.60 alpha:1.0]; }); // #8E8E99
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.58 green:0.588 blue:0.620 alpha:1.0]; }); // #94969E
     return c;
 }
 
 static UIColor *m3TextColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.94 green:0.94 blue:0.96 alpha:1.0]; }); // #F0F0F5
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.94 green:0.945 blue:0.960 alpha:1.0]; }); // #F0F1F5
     return c;
 }
 
-// --- Подмена региона (с исключением авторизации /passport/) ---
+static BOOL isOpaqueDarkColor(UIColor *color) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if ([color getRed:&r green:&g blue:&b alpha:&a]) {
+        // Ловит #000000, #121212, #161823, но НЕ трогает m3BgColor (r=0.12) и m3SurfaceColor (r=0.17)
+        return (a >= 0.95 && r < 0.105 && g < 0.105 && b < 0.15);
+    }
+    CGFloat w = 0;
+    if ([color getWhite:&w alpha:&a]) {
+        return (a >= 0.95 && w < 0.105);
+    }
+    return NO;
+}
+
+static BOOL isPlayerOrMediaClass(const char *clsName) {
+    if (!clsName) return YES;
+    return (strstr(clsName, "Play") != NULL ||
+            strstr(clsName, "Video") != NULL ||
+            strstr(clsName, "Camera") != NULL ||
+            strstr(clsName, "Record") != NULL ||
+            strstr(clsName, "Studio") != NULL ||
+            strstr(clsName, "Live") != NULL ||
+            strstr(clsName, "Media") != NULL ||
+            strstr(clsName, "Mask") != NULL ||
+            strstr(clsName, "Gradient") != NULL ||
+            strstr(clsName, "Metal") != NULL ||
+            strstr(clsName, "Render") != NULL ||
+            strstr(clsName, "Feed") != NULL);
+}
+
+// --- Подмена региона (с исключением авторизации и регистрации) ---
 
 static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     if (!isRegionSpoofEnabled() || !originalURL || originalURL.query.length == 0) return originalURL;
@@ -137,11 +169,15 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
         return originalURL;
     }
 
-    // Не трогаем запросы входа/авторизации, чтобы не ломать подпись сессии
     NSString *path = originalURL.path ?: @"";
     if ([path containsString:@"/passport/"] ||
         [path containsString:@"/login"] ||
-        [path containsString:@"/oauth"]) {
+        [path containsString:@"/register"] ||
+        [path containsString:@"/account"] ||
+        [path containsString:@"/oauth"] ||
+        [path containsString:@"/captcha"] ||
+        [path containsString:@"/verify"] ||
+        [path containsString:@"/device_register"]) {
         return originalURL;
     }
 
@@ -269,6 +305,65 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
+%hook UIView
+- (void)didMoveToWindow {
+    %orig;
+    if (!self.window || !isGlobalM3GrayEnabled()) return;
+
+    const char *clsName = class_getName([self class]);
+    if (!clsName) return;
+
+    if (strstr(clsName, "TabBar") != NULL) {
+        if (isOpaqueDarkColor(self.backgroundColor)) {
+            self.backgroundColor = m3BgColor();
+        }
+        return;
+    }
+
+    if (strstr(clsName, "NavBar") != NULL || strstr(clsName, "NavigationBar") != NULL) {
+        if (isOpaqueDarkColor(self.backgroundColor)) {
+            self.backgroundColor = m3BgColor();
+        }
+        return;
+    }
+
+    if (strstr(clsName, "Comment") != NULL && isOpaqueDarkColor(self.backgroundColor)) {
+        self.backgroundColor = m3SurfaceColor();
+        if (self.bounds.size.height > 200) {
+            self.layer.cornerRadius = 24.0;
+            self.layer.masksToBounds = YES;
+        }
+        return;
+    }
+
+    if ((strncmp(clsName, "AWE", 3) == 0 || strncmp(clsName, "TTK", 3) == 0) &&
+        !isPlayerOrMediaClass(clsName) &&
+        isOpaqueDarkColor(self.backgroundColor)) {
+        CGFloat h = self.bounds.size.height;
+        if (h > 40.0 && h < 140.0) {
+            self.backgroundColor = m3SurfaceColor();
+        } else {
+            self.backgroundColor = m3BgColor();
+        }
+    }
+}
+%end
+
+%hook UIViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    if (!isGlobalM3GrayEnabled()) return;
+
+    const char *clsName = class_getName([self class]);
+    if (!clsName || strncmp(clsName, "UI", 2) == 0) return;
+    if (isPlayerOrMediaClass(clsName)) return;
+
+    if (isOpaqueDarkColor(self.view.backgroundColor)) {
+        self.view.backgroundColor = m3BgColor();
+    }
+}
+%end
+
 %hook UITabBar
 - (void)didMoveToWindow {
     %orig;
@@ -306,7 +401,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 - (void)didMoveToWindow {
     %orig;
     if (isGlobalM3GrayEnabled()) {
-        if (self.backgroundColor && ![self.backgroundColor isEqual:[UIColor clearColor]]) {
+        if (isOpaqueDarkColor(self.backgroundColor)) {
             self.backgroundColor = m3BgColor();
         }
         self.separatorColor = m3PillColor();
