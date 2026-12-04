@@ -1,29 +1,38 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 
-// Ключи для сохранения выбранного региона
-static NSString * const kModRegionKey = @"MyTikTokMod_SelectedRegion";
-static NSString * const kModMccMncKey = @"MyTikTokMod_SelectedMccMnc";
+// =========================================================================
+// НАСТРОЙКИ И ХРАНЕНИЕ ДАННЫХ
+// =========================================================================
+static NSString * const kModRegionKey      = @"MyTikTokMod_Region";
+static NSString * const kModMccMncKey      = @"MyTikTokMod_MccMnc";
+static NSString * const kModNoWatermarkKey = @"MyTikTokMod_NoWatermark";
+static NSString * const kModMaterial3Key   = @"MyTikTokMod_Material3";
 
-// Получение текущего выбранного региона (по умолчанию US)
 static NSString *getTargetRegion() {
-    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kModRegionKey];
-    return saved ? saved : @"US";
+    return [[NSUserDefaults standardUserDefaults] stringForKey:kModRegionKey] ?: @"US";
 }
 
 static NSString *getTargetMccMnc() {
-    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kModMccMncKey];
-    return saved ? saved : @"310410";
+    return [[NSUserDefaults standardUserDefaults] stringForKey:kModMccMncKey] ?: @"310410";
+}
+
+static BOOL isNoWatermarkEnabled() {
+    if ([[NSUserDefaults standardUserDefaults] objectForKey:kModNoWatermarkKey] == nil) return YES;
+    return [[NSUserDefaults standardUserDefaults] boolForKey:kModNoWatermarkKey];
+}
+
+static BOOL isMaterial3Enabled() {
+    if ([[NSUserDefaults standardUserDefaults] objectForKey:kModMaterial3Key] == nil) return YES;
+    return [[NSUserDefaults standardUserDefaults] boolForKey:kModMaterial3Key];
 }
 
 // =========================================================================
-// 1. ПОДМЕНА НА УРОВНЕ СЕТЕВЫХ ЗАПРОСОВ (Как в GTok / BHTikTok)
+// 1. СМЕНА РЕГИОНА (Сетевой перехват + NSLocale)
 // =========================================================================
 static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     if (!originalURL) return originalURL;
-    
     NSString *urlString = originalURL.absoluteString;
-    // Фильтруем только запросы к API TikTok / ByteDance
     if (![urlString containsString:@"tiktokv.com"] && 
         ![urlString containsString:@"musical.ly"] && 
         ![urlString containsString:@"byteoversea.com"]) {
@@ -65,37 +74,49 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 
 %hook NSMutableURLRequest
-
-- (void)setURL:(NSURL *)URL {
-    %orig(rewriteTikTokURL(URL));
-}
-
+- (void)setURL:(NSURL *)URL { %orig(rewriteTikTokURL(URL)); }
 %end
 
 %hook NSURLRequest
-
-- (instancetype)initWithURL:(NSURL *)URL {
-    return %orig(rewriteTikTokURL(URL));
-}
-
+- (instancetype)initWithURL:(NSURL *)URL { return %orig(rewriteTikTokURL(URL)); }
 - (instancetype)initWithURL:(NSURL *)URL cachePolicy:(NSURLRequestCachePolicy)cachePolicy timeoutInterval:(NSTimeInterval)timeoutInterval {
     return %orig(rewriteTikTokURL(URL), cachePolicy, timeoutInterval);
+}
+%end
+
+%hook NSLocale
+- (NSString *)countryCode { return getTargetRegion(); }
+- (id)objectForKey:(NSLocaleKey)key {
+    if ([key isEqualToString:NSLocaleCountryCode]) return getTargetRegion();
+    return %orig;
+}
+%end
+
+// =========================================================================
+// 2. СКАЧИВАНИЕ ВИДЕО БЕЗ ВОДЯНЫХ ЗНАКОВ И ЗАПРЕТОВ АВТОРА
+// =========================================================================
+%hook AWEAwemeModel
+
+// Разблокируем кнопку скачивания, даже если автор запретил
+- (BOOL)preventDownload {
+    if (isNoWatermarkEnabled()) return NO;
+    return %orig;
+}
+
+- (BOOL)allowDownload {
+    if (isNoWatermarkEnabled()) return YES;
+    return %orig;
 }
 
 %end
 
-// =========================================================================
-// 2. ПОДМЕНА СИСТЕМНОЙ ЛОКАЛИ (Актуально для iOS 26/27)
-// =========================================================================
-%hook NSLocale
+// Подменяем ссылку скачивания с водяным знаком на чистый поток без водяного знака
+%hook AWEVideoModel
 
-- (NSString *)countryCode {
-    return getTargetRegion();
-}
-
-- (id)objectForKey:(NSLocaleKey)key {
-    if ([key isEqualToString:NSLocaleCountryCode]) {
-        return getTargetRegion();
+- (id)downloadURL {
+    if (isNoWatermarkEnabled()) {
+        id cleanURL = [self valueForKey:@"playURL"];
+        if (cleanURL) return cleanURL;
     }
     return %orig;
 }
@@ -103,32 +124,87 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 %end
 
 // =========================================================================
-// 3. МЕНЮ ВЫБОРА РЕГИОНА ВНУТРИ TIKTOK (Вызов встряхиванием телефона)
+// 3. ОКНО НАСТРОЕК В СТИЛЕ MATERIAL 3 (MATERIAL YOU)
 // =========================================================================
-static void showRegionMenu() {
-    UIWindow *keyWindow = nil;
-    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-        if (scene.activationState == UISceneActivationStateForegroundActive && [scene isKindOfClass:[UIWindowScene class]]) {
-            UIWindowScene *windowScene = (UIWindowScene *)scene;
-            for (UIWindow *window in windowScene.windows) {
-                if (window.isKeyWindow) {
-                    keyWindow = window;
-                    break;
-                }
-            }
-        }
-    }
+@interface ModSettingsViewController : UIViewController
+@end
 
-    UIViewController *rootVC = keyWindow.rootViewController;
-    while (rootVC.presentedViewController) {
-        rootVC = rootVC.presentedViewController;
-    }
-    if (!rootVC) return;
+@implementation ModSettingsViewController
 
-    NSString *title = [NSString stringWithFormat:@"Настройки мода (Текущий: %@)", getTargetRegion()];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-                                                                   message:@"Выберите регион ленты (после выбора перезапустите TikTok):"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    
+    BOOL m3 = isMaterial3Enabled();
+    // Цветовая палитра Material 3 (Surface & Primary Container) или классический темный iOS
+    UIColor *bgColor      = m3 ? [UIColor colorWithRed:0.11 green:0.11 blue:0.13 alpha:1.0] : [UIColor systemBackgroundColor];
+    UIColor *cardColor    = m3 ? [UIColor colorWithRed:0.17 green:0.18 blue:0.22 alpha:1.0] : [UIColor secondarySystemBackgroundColor];
+    UIColor *accentColor  = m3 ? [UIColor colorWithRed:0.66 green:0.78 blue:1.00 alpha:1.0] : [UIColor systemPinkColor];
+    UIColor *pillColor    = m3 ? [UIColor colorWithRed:0.24 green:0.28 blue:0.38 alpha:1.0] : [UIColor tertiarySystemFillColor];
+    CGFloat cornerRadius  = m3 ? 28.0 : 12.0;
+
+    self.view.backgroundColor = bgColor;
+
+    // Заголовок
+    UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 24, self.view.bounds.size.width - 90, 34)];
+    titleLabel.text = m3 ? @"MyTikTokMod • Material 3" : @"Настройки MyTikTokMod";
+    titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    titleLabel.textColor = m3 ? accentColor : [UIColor labelColor];
+    [self.view addSubview:titleLabel];
+
+    // Кнопка закрытия
+    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    closeBtn.frame = CGRectMake(self.view.bounds.size.width - 56, 22, 36, 36);
+    [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
+    closeBtn.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
+    closeBtn.backgroundColor = pillColor;
+    closeBtn.tintColor = accentColor;
+    closeBtn.layer.cornerRadius = 18;
+    [closeBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:closeBtn];
+
+    // Карточка 1: Переключатели функций
+    UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, self.view.bounds.size.width - 32, 130)];
+    card1.backgroundColor = cardColor;
+    card1.layer.cornerRadius = cornerRadius;
+    [self.view addSubview:card1];
+
+    // Переключатель: Без водяных знаков
+    UILabel *wmLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 18, 220, 28)];
+    wmLabel.text = @"Скачивание без водяных знаков";
+    wmLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    wmLabel.textColor = [UIColor whiteColor];
+    [card1 addSubview:wmLabel];
+
+    UISwitch *wmSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 16, 51, 31)];
+    wmSwitch.on = isNoWatermarkEnabled();
+    wmSwitch.onTintColor = accentColor;
+    [wmSwitch addTarget:self action:@selector(wmChanged:) forControlEvents:UIControlEventValueChanged];
+    [card1 addSubview:wmSwitch];
+
+    // Переключатель: Тема Material 3
+    UILabel *m3Label = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, 220, 28)];
+    m3Label.text = @"Дизайн окна Material 3";
+    m3Label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    m3Label.textColor = [UIColor whiteColor];
+    [card1 addSubview:m3Label];
+
+    UISwitch *m3Switch = [[UISwitch alloc] initWithFrame:CGRectMake(card1.bounds.size.width - 70, 74, 51, 31)];
+    m3Switch.on = m3;
+    m3Switch.onTintColor = accentColor;
+    [m3Switch addTarget:self action:@selector(m3Changed:) forControlEvents:UIControlEventValueChanged];
+    [card1 addSubview:m3Switch];
+
+    // Карточка 2: Выбор региона
+    UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 222, self.view.bounds.size.width - 32, 340)];
+    card2.backgroundColor = cardColor;
+    card2.layer.cornerRadius = cornerRadius;
+    [self.view addSubview:card2];
+
+    UILabel *regHeader = [[UILabel alloc] initWithFrame:CGRectMake(20, 16, 280, 24)];
+    regHeader.text = [NSString stringWithFormat:@"Регион ленты (Сейчас: %@)", getTargetRegion()];
+    regHeader.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    regHeader.textColor = accentColor;
+    [card2 addSubview:regHeader];
 
     NSArray *regions = @[
         @{@"name": @"🇺🇸 США (US)", @"code": @"US", @"mcc": @"310410"},
@@ -139,27 +215,13 @@ static void showRegionMenu() {
         @{@"name": @"🇯🇵 Япония (JP)", @"code": @"JP", @"mcc": @"44010"}
     ];
 
-    for (NSDictionary *reg in regions) {
-        UIAlertAction *action = [UIAlertAction actionWithTitle:reg[@"name"] style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-            [[NSUserDefaults standardUserDefaults] setObject:reg[@"code"] forKey:kModRegionKey];
-            [[NSUserDefaults standardUserDefaults] setObject:reg[@"mcc"] forKey:kModMccMncKey];
-            [[NSUserDefaults standardUserDefaults] synchronize];
-        }];
-        [alert addAction:action];
-    }
-
-    [alert addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:nil]];
-    [rootVC presentViewController:alert animated:YES completion:nil];
-}
-
-// Перехват жеста встряхивания (Shake) для открытия меню
-%hook UIWindow
-
-- (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event {
-    %orig;
-    if (motion == UIEventSubtypeMotionShake) {
-        showRegionMenu();
-    }
-}
-
-%end
+    for (NSInteger i = 0; i < regions.count; i++) {
+        NSDictionary *reg = regions[i];
+        UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
+        btn.frame = CGRectMake(16, 50 + i * 46, card2.bounds.size.width - 32, 40);
+        [btn setTitle:reg[@"name"] forState:UIControlStateNormal];
+        btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        btn.titleEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 0);
+        btn.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+        
+        BOOL isSelected = [getTargetRegion() isEqualToString:reg[@"code"]];
