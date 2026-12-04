@@ -19,6 +19,8 @@ static NSString * const kModNoWatermarkKey  = @"TikTak_NoWatermark";
 static NSString * const kModRegionSpoofKey  = @"TikTak_RegionSpoof";
 static NSString * const kModGlobalM3GrayKey = @"TikTak_GlobalM3Gray";
 
+static const NSInteger kModSettingsViewTag = 778899;
+
 static os_unfair_lock gSettingsLock = OS_UNFAIR_LOCK_INIT;
 static NSString *gTargetRegion = @"US";
 static NSString *gTargetMccMnc = @"310410";
@@ -110,6 +112,13 @@ static UIColor *m3AccentColor(void) {
     return c;
 }
 
+static UIColor *m3SecondaryTextColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.68 green:0.690 blue:0.725 alpha:1.0]; }); // #ADB0B9
+    return c;
+}
+
 static UIColor *m3SwitchOnColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
@@ -159,6 +168,67 @@ static BOOL isOpaqueLightColor(UIColor *color) {
 
 static BOOL isDarkOrLightBg(UIColor *color) {
     return isOpaqueDarkColor(color) || isOpaqueLightColor(color);
+}
+
+static BOOL isDarkOrMutedGrayText(UIColor *color, BOOL *isPureDark) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if ([color getRed:&r green:&g blue:&b alpha:&a]) {
+        if (a < 0.45) return NO;
+        CGFloat maxC = MAX(r, MAX(g, b));
+        CGFloat minC = MIN(r, MIN(g, b));
+        // Не трогаем цветные тексты (красные ошибки, синие ссылки)
+        if (maxC - minC > 0.15) return NO;
+        CGFloat lum = (r + g + b) / 3.0;
+        if (lum < 0.25) {
+            if (isPureDark) *isPureDark = YES;
+            return YES;
+        }
+        if (lum < 0.56) {
+            if (isPureDark) *isPureDark = NO;
+            return YES;
+        }
+        return NO;
+    }
+    CGFloat w = 0;
+    if ([color getWhite:&w alpha:&a]) {
+        if (a < 0.45) return NO;
+        if (w < 0.25) {
+            if (isPureDark) *isPureDark = YES;
+            return YES;
+        }
+        if (w < 0.56) {
+            if (isPureDark) *isPureDark = NO;
+            return YES;
+        }
+    }
+    return NO;
+}
+
+static BOOL isInsideModSettings(UIView *view) {
+    UIView *cur = view;
+    for (int i = 0; i < 10 && cur != nil; i++) {
+        if (cur.tag == kModSettingsViewTag) return YES;
+        cur = cur.superview;
+    }
+    return NO;
+}
+
+static BOOL effectiveBackgroundIsLight(UIView *view) {
+    UIView *cur = view;
+    for (int i = 0; i < 8 && cur != nil; i++) {
+        UIColor *bg = cur.backgroundColor;
+        if (bg) {
+            CGFloat r = 0, g = 0, b = 0, a = 0;
+            CGFloat w = 0;
+            BOOL got = [bg getRed:&r green:&g blue:&b alpha:&a] || [bg getWhite:&w alpha:&a];
+            if (got && a >= 0.85) {
+                return isOpaqueLightColor(bg);
+            }
+        }
+        cur = cur.superview;
+    }
+    return NO;
 }
 
 static BOOL isExcludedClass(const char *clsName) {
@@ -394,7 +464,46 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
     });
 }
 
-// --- Глобальная тема Material 3 Gray (для тёмного и светлого TikTok) ---
+// --- Глобальная тема Material 3 Gray ---
+
+static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
+    if (!view || !isDarkOrLightBg(currentColor)) return nil;
+    if ([view isKindOfClass:[TikTakFloatingButton class]] ||
+        [view isKindOfClass:[UIImageView class]] ||
+        [view isKindOfClass:[UILabel class]] ||
+        [view isKindOfClass:[UISwitch class]] ||
+        [view isKindOfClass:[UITextField class]]) {
+        return nil;
+    }
+    if (isInsideModSettings(view)) return nil;
+    if (view.bounds.size.width <= 30.0 || view.bounds.size.height <= 24.0) return nil;
+
+    const char *clsName = class_getName([view class]);
+    if (!clsName || isExcludedClass(clsName)) return nil;
+
+    if (strstr(clsName, "TabBar") != NULL ||
+        strstr(clsName, "NavBar") != NULL ||
+        strstr(clsName, "NavigationBar") != NULL) {
+        return m3BgColor();
+    }
+
+    if (strstr(clsName, "Comment") != NULL || strstr(clsName, "Sheet") != NULL) {
+        if (view.bounds.size.height > 200.0) {
+            view.layer.cornerRadius = 24.0;
+            view.layer.masksToBounds = YES;
+        }
+        return m3SurfaceColor();
+    }
+
+    if (strstr(clsName, "Cell") != NULL && view.bounds.size.height < 140.0) {
+        view.layer.cornerRadius = 16.0;
+        view.layer.masksToBounds = YES;
+        return m3SurfaceColor();
+    }
+
+    CGFloat h = view.bounds.size.height;
+    return (h > 40.0 && h < 120.0 && view.bounds.size.width < 360.0) ? m3SurfaceColor() : m3BgColor();
+}
 
 %hook UIColor
 + (UIColor *)systemBackgroundColor {
@@ -424,78 +533,103 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 %end
 
 %hook UIView
+- (void)setBackgroundColor:(UIColor *)backgroundColor {
+    if (isGlobalM3GrayEnabled()) {
+        UIColor *mapped = targetM3ColorForView(self, backgroundColor);
+        if (mapped) {
+            %orig(mapped);
+            return;
+        }
+    }
+    %orig;
+}
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || !isGlobalM3GrayEnabled()) return;
-    if ([self isKindOfClass:[TikTakFloatingButton class]] ||
-        [self isKindOfClass:[UIImageView class]] ||
-        [self isKindOfClass:[UILabel class]] ||
-        [self isKindOfClass:[UISwitch class]]) {
-        return;
-    }
-
-    // Пропускаем тонкие линии/индикаторы (чтобы не сломать полосу прогресса видео)
-    if (self.bounds.size.width <= 30.0 || self.bounds.size.height <= 24.0) return;
-
-    const char *clsName = class_getName([self class]);
-    if (!clsName || isExcludedClass(clsName)) return;
-
-    if (!isDarkOrLightBg(self.backgroundColor)) return;
-
-    if (strstr(clsName, "TabBar") != NULL ||
-        strstr(clsName, "NavBar") != NULL ||
-        strstr(clsName, "NavigationBar") != NULL) {
-        self.backgroundColor = m3BgColor();
-        return;
-    }
-
-    if (strstr(clsName, "Comment") != NULL || strstr(clsName, "Sheet") != NULL) {
-        self.backgroundColor = m3SurfaceColor();
-        if (self.bounds.size.height > 200.0) {
-            self.layer.cornerRadius = 24.0;
-            self.layer.masksToBounds = YES;
-        }
-        return;
-    }
-
-    if (strstr(clsName, "Cell") != NULL && self.bounds.size.height < 140.0) {
-        self.backgroundColor = m3SurfaceColor();
-        self.layer.cornerRadius = 16.0;
-        self.layer.masksToBounds = YES;
-        return;
-    }
-
-    if (strncmp(clsName, "AWE", 3) == 0 || strncmp(clsName, "TTK", 3) == 0) {
-        CGFloat h = self.bounds.size.height;
-        self.backgroundColor = (h > 40.0 && h < 130.0) ? m3SurfaceColor() : m3BgColor();
+    UIColor *mapped = targetM3ColorForView(self, self.backgroundColor);
+    if (mapped) {
+        self.backgroundColor = mapped;
     }
 }
 %end
 
 %hook UILabel
 - (void)setTextColor:(UIColor *)textColor {
+    BOOL pureDark = NO;
     if (isGlobalM3GrayEnabled() &&
-        isOpaqueDarkColor(textColor) &&
+        !isInsideModSettings(self) &&
+        isDarkOrMutedGrayText(textColor, &pureDark) &&
         !isOpaqueLightColor(self.backgroundColor) &&
-        !isOpaqueLightColor(self.superview.backgroundColor)) {
-        %orig(m3TextColor());
+        !effectiveBackgroundIsLight(self.superview)) {
+        %orig(pureDark ? m3TextColor() : m3SecondaryTextColor());
+        return;
+    }
+    %orig;
+}
+- (void)setAttributedText:(NSAttributedString *)attributedText {
+    if (isGlobalM3GrayEnabled() &&
+        attributedText.length > 0 &&
+        !isInsideModSettings(self) &&
+        !isOpaqueLightColor(self.backgroundColor) &&
+        !effectiveBackgroundIsLight(self.superview)) {
+        NSMutableAttributedString *mutableAttr = [attributedText mutableCopy];
+        [mutableAttr enumerateAttribute:NSForegroundColorAttributeName
+                                inRange:NSMakeRange(0, mutableAttr.length)
+                                options:0
+                             usingBlock:^(id value, NSRange range, BOOL *stop) {
+            UIColor *col = [value isKindOfClass:[UIColor class]] ? (UIColor *)value : nil;
+            BOOL pureDark = NO;
+            if (col && isDarkOrMutedGrayText(col, &pureDark)) {
+                [mutableAttr addAttribute:NSForegroundColorAttributeName
+                                    value:(pureDark ? m3TextColor() : m3SecondaryTextColor())
+                                    range:range];
+            }
+        }];
+        %orig(mutableAttr);
         return;
     }
     %orig;
 }
 - (void)didMoveToWindow {
     %orig;
-    if (!self.window || !isGlobalM3GrayEnabled()) return;
-    if (isOpaqueDarkColor(self.textColor) &&
-        !isOpaqueLightColor(self.backgroundColor) &&
-        !isOpaqueLightColor(self.superview.backgroundColor)) {
-        self.textColor = m3TextColor();
+    if (!self.window || !isGlobalM3GrayEnabled() || isInsideModSettings(self)) return;
+    if (isOpaqueLightColor(self.backgroundColor) || effectiveBackgroundIsLight(self.superview)) return;
+
+    BOOL pureDark = NO;
+    if (isDarkOrMutedGrayText(self.textColor, &pureDark)) {
+        self.textColor = pureDark ? m3TextColor() : m3SecondaryTextColor();
+    }
+}
+%end
+
+%hook UITextField
+- (void)didMoveToWindow {
+    %orig;
+    if (!self.window || !isGlobalM3GrayEnabled() || isInsideModSettings(self)) return;
+    if (!effectiveBackgroundIsLight(self)) {
+        BOOL pureDark = NO;
+        if (isDarkOrMutedGrayText(self.textColor, &pureDark)) {
+            self.textColor = m3TextColor();
+        }
+        self.keyboardAppearance = UIKeyboardAppearanceDark;
     }
 }
 %end
 
 %hook UIViewController
 - (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    if (!isGlobalM3GrayEnabled()) return;
+
+    const char *clsName = class_getName([self class]);
+    if (!clsName || strncmp(clsName, "UI", 2) == 0) return;
+    if (isExcludedClass(clsName)) return;
+
+    if (isDarkOrLightBg(self.view.backgroundColor)) {
+        self.view.backgroundColor = m3BgColor();
+    }
+}
+- (void)viewDidLayoutSubviews {
     %orig;
     if (!isGlobalM3GrayEnabled()) return;
 
@@ -592,6 +726,7 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.view.tag = kModSettingsViewTag;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     [self rebuildUI];
 }
