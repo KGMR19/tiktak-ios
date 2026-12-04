@@ -16,7 +16,7 @@ jobs:
 
       - name: Compile dylib
         run: |
-          make
+          make -j$(sysctl -n hw.ncpu)
           mkdir -p output
           find .theos/obj -name "MyTikTokMod.dylib" -exec cp {} output/ \;
 
@@ -25,3 +25,4 @@ jobs:
         with:
           name: MyTikTokMod-dylib
           path: output/MyTikTokMod.dylib
+          if-no-files-found: error
