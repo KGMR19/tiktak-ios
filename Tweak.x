@@ -43,18 +43,18 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *allRegions(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         list = @[
-            @{@"name": @"🇺🇸 США (US)",            @"code": @"US", @"mcc": @"310410"},
-            @{@"name": @"🇩🇪 Германия (DE)",       @"code": @"DE", @"mcc": @"26201"},
-            @{@"name": @"🇬🇧 Великобритания (GB)", @"code": @"GB", @"mcc": @"23415"},
-            @{@"name": @"🇫🇷 Франция (FR)",        @"code": @"FR", @"mcc": @"20801"},
-            @{@"name": @"🇯🇵 Япония (JP)",         @"code": @"JP", @"mcc": @"44010"},
-            @{@"name": @"🇰🇷 Южная Корея (KR)",    @"code": @"KR", @"mcc": @"45005"},
-            @{@"name": @"🇨🇦 Канада (CA)",         @"code": @"CA", @"mcc": @"302720"},
-            @{@"name": @"🇵🇱 Польша (PL)",         @"code": @"PL", @"mcc": @"26001"},
-            @{@"name": @"🇹🇷 Турция (TR)",         @"code": @"TR", @"mcc": @"28601"},
-            @{@"name": @"🇰🇿 Казахстан (KZ)",      @"code": @"KZ", @"mcc": @"40101"},
-            @{@"name": @"🇧🇾 Беларусь (BY)",       @"code": @"BY", @"mcc": @"25701"},
-            @{@"name": @"🇺🇦 Украина (UA)",        @"code": @"UA", @"mcc": @"25501"}
+            @{@"name": @"США",            @"flag": @"🇺🇸", @"code": @"US", @"mcc": @"310410"},
+            @{@"name": @"Германия",       @"flag": @"🇩🇪", @"code": @"DE", @"mcc": @"26201"},
+            @{@"name": @"Британия",       @"flag": @"🇬🇧", @"code": @"GB", @"mcc": @"23415"},
+            @{@"name": @"Франция",        @"flag": @"🇫🇷", @"code": @"FR", @"mcc": @"20801"},
+            @{@"name": @"Япония",         @"flag": @"🇯🇵", @"code": @"JP", @"mcc": @"44010"},
+            @{@"name": @"Юж. Корея",      @"flag": @"🇰🇷", @"code": @"KR", @"mcc": @"45005"},
+            @{@"name": @"Канада",         @"flag": @"🇨🇦", @"code": @"CA", @"mcc": @"302720"},
+            @{@"name": @"Польша",         @"flag": @"🇵🇱", @"code": @"PL", @"mcc": @"26001"},
+            @{@"name": @"Турция",         @"flag": @"🇹🇷", @"code": @"TR", @"mcc": @"28601"},
+            @{@"name": @"Казахстан",      @"flag": @"🇰🇿", @"code": @"KZ", @"mcc": @"40101"},
+            @{@"name": @"Беларусь",       @"flag": @"🇧🇾", @"code": @"BY", @"mcc": @"25701"},
+            @{@"name": @"Украина",        @"flag": @"🇺🇦", @"code": @"UA", @"mcc": @"25501"}
         ];
     });
     return list;
@@ -148,61 +148,68 @@ static BOOL isCompactBtnEnabled(void) {
     return val;
 }
 
-// --- Палитра Material 3 Gray ---
+// --- Палитра Material 3 Expressive (Monochrome Gray) ---
 
 static UIColor *m3BgColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.12 green:0.122 blue:0.135 alpha:1.0]; }); // #1E1F22
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.118 green:0.122 blue:0.135 alpha:1.0]; }); // #1E1F22
     return c;
 }
 
 static UIColor *m3SurfaceColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.17 green:0.176 blue:0.192 alpha:1.0]; }); // #2B2D31
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.165 green:0.172 blue:0.190 alpha:1.0]; }); // #2A2C30
     return c;
 }
 
 static UIColor *m3PillColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.22 green:0.227 blue:0.251 alpha:1.0]; }); // #383A40
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.215 green:0.224 blue:0.248 alpha:1.0]; }); // #37393F
+    return c;
+}
+
+static UIColor *m3DividerColor(void) {
+    static UIColor *c = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.26 green:0.27 blue:0.30 alpha:0.65]; });
     return c;
 }
 
 static UIColor *m3AccentColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.83 green:0.839 blue:0.863 alpha:1.0]; }); // #D4D6DC
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.84 green:0.85 blue:0.88 alpha:1.0]; }); // #D6D9E0
     return c;
 }
 
 static UIColor *m3SecondaryTextColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.68 green:0.690 blue:0.725 alpha:1.0]; }); // #ADB0B9
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.65 green:0.665 blue:0.705 alpha:1.0]; }); // #A6AAB4
     return c;
 }
 
 static UIColor *m3SwitchOnColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.48 green:0.50 blue:0.54 alpha:1.0]; }); // #7A7F8A
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.49 green:0.51 blue:0.56 alpha:1.0]; }); // #7D828F
     return c;
 }
 
 static UIColor *m3MutedColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.58 green:0.588 blue:0.620 alpha:1.0]; }); // #94969E
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.56 green:0.57 blue:0.61 alpha:1.0]; }); // #8F919C
     return c;
 }
 
 static UIColor *m3TextColor(void) {
     static UIColor *c = nil;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.94 green:0.945 blue:0.960 alpha:1.0]; }); // #F0F1F5
+    dispatch_once(&once, ^{ c = [UIColor colorWithRed:0.945 green:0.950 blue:0.965 alpha:1.0]; }); // #F1F2F6
     return c;
 }
 
@@ -210,7 +217,7 @@ static BOOL isOpaqueDarkColor(UIColor *color) {
     if (!color) return NO;
     CGFloat r = 0, g = 0, b = 0, a = 0;
     if ([color getRed:&r green:&g blue:&b alpha:&a]) {
-        return (a >= 0.95 && r < 0.105 && g < 0.105 && b < 0.15);
+        return (a >= 0.95 && r < 0.105 && g < 0.105 && b < 0.145);
     }
     CGFloat w = 0;
     if ([color getWhite:&w alpha:&a]) {
@@ -285,14 +292,13 @@ static BOOL isDarkOrMutedGrayText(UIColor *color, BOOL *isPureDark) {
 
 static BOOL isInsideModSettings(UIView *view) {
     UIView *cur = view;
-    for (int i = 0; i < 10 && cur != nil; i++) {
+    for (int i = 0; i < 12 && cur != nil; i++) {
         if (cur.tag == kModSettingsViewTag) return YES;
         cur = cur.superview;
     }
     return NO;
 }
 
-// Возвращает YES только если под элементом реально подтверждён тёмный фон
 static BOOL effectiveBackgroundIsDark(UIView *view) {
     UIView *cur = view;
     for (int i = 0; i < 8 && cur != nil; i++) {
@@ -498,7 +504,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
-// --- Плавающая кнопка TikTak ---
+// --- Плавающая кнопка TikTak (с тенью и прилипанием к краю) ---
 
 @interface TikTakFloatingButton : UIButton
 + (instancetype)sharedButton;
@@ -512,12 +518,15 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         btn = [TikTakFloatingButton buttonWithType:UIButtonTypeSystem];
-        btn.frame = CGRectMake(16, 110, 88, 34);
-        btn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-        btn.backgroundColor = [m3PillColor() colorWithAlphaComponent:0.92];
+        btn.frame = CGRectMake(12, 118, 92, 36);
+        btn.backgroundColor = [m3SurfaceColor() colorWithAlphaComponent:0.94];
         [btn setTitleColor:m3AccentColor() forState:UIControlStateNormal];
         btn.layer.borderWidth = 1.0;
         btn.layer.borderColor = [m3MutedColor() colorWithAlphaComponent:0.35].CGColor;
+        btn.layer.shadowColor = [UIColor blackColor].CGColor;
+        btn.layer.shadowOpacity = 0.35;
+        btn.layer.shadowRadius = 8.0;
+        btn.layer.shadowOffset = CGSizeMake(0, 4);
         btn.layer.zPosition = 9999;
         [btn applyStyle];
 
@@ -539,15 +548,15 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 - (void)applyStyle {
     CGPoint oldCenter = self.center;
     if (isCompactBtnEnabled()) {
-        self.bounds = CGRectMake(0, 0, 38, 38);
+        self.bounds = CGRectMake(0, 0, 40, 40);
         [self setTitle:@"⚙" forState:UIControlStateNormal];
-        self.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
-        self.layer.cornerRadius = 19;
+        self.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
+        self.layer.cornerRadius = 20;
     } else {
-        self.bounds = CGRectMake(0, 0, 88, 34);
+        self.bounds = CGRectMake(0, 0, 92, 36);
         [self setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
         self.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-        self.layer.cornerRadius = 17;
+        self.layer.cornerRadius = 18;
     }
     if (oldCenter.x > 0 && oldCenter.y > 0) {
         self.center = oldCenter;
@@ -555,7 +564,14 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 
 - (void)buttonTapped {
-    openModSettings();
+    [UIView animateWithDuration:0.12 animations:^{
+        self.transform = CGAffineTransformMakeScale(0.92, 0.92);
+    } completion:^(BOOL finished) {
+        [UIView animateWithDuration:0.18 animations:^{
+            self.transform = CGAffineTransformIdentity;
+        }];
+        openModSettings();
+    }];
 }
 
 - (void)handlePan:(UIPanGestureRecognizer *)pan {
@@ -569,8 +585,8 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     CGFloat halfW = self.bounds.size.width / 2.0;
     CGFloat halfH = self.bounds.size.height / 2.0;
 
-    CGFloat minX = insets.left + halfW + 8.0;
-    CGFloat maxX = superview.bounds.size.width - insets.right - halfW - 8.0;
+    CGFloat minX = insets.left + halfW + 10.0;
+    CGFloat maxX = superview.bounds.size.width - insets.right - halfW - 10.0;
     CGFloat minY = insets.top + halfH + 8.0;
     CGFloat maxY = superview.bounds.size.height - insets.bottom - halfH - 8.0;
 
@@ -581,9 +597,21 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [pan setTranslation:CGPointZero inView:superview];
 
     if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        CGFloat snapX = (self.center.x < superview.bounds.size.width / 2.0) ? minX : maxX;
+        CGPoint snappedCenter = CGPointMake(snapX, self.center.y);
+
+        [UIView animateWithDuration:0.32
+                              delay:0
+             usingSpringWithDamping:0.75
+              initialSpringVelocity:0.4
+                            options:UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+            self.center = snappedCenter;
+        } completion:nil];
+
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-        [defaults setDouble:self.center.x forKey:@"TikTak_BtnX"];
-        [defaults setDouble:self.center.y forKey:@"TikTak_BtnY"];
+        [defaults setDouble:snappedCenter.x forKey:@"TikTak_BtnX"];
+        [defaults setDouble:snappedCenter.y forKey:@"TikTak_BtnY"];
     }
 }
 
@@ -599,8 +627,8 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
         UIEdgeInsets insets = window.safeAreaInsets;
         CGFloat halfW = btn.bounds.size.width / 2.0;
         CGFloat halfH = btn.bounds.size.height / 2.0;
-        CGFloat minX = insets.left + halfW + 8.0;
-        CGFloat maxX = window.bounds.size.width - insets.right - halfW - 8.0;
+        CGFloat minX = insets.left + halfW + 10.0;
+        CGFloat maxX = window.bounds.size.width - insets.right - halfW - 10.0;
         CGFloat minY = insets.top + halfH + 8.0;
         CGFloat maxY = window.bounds.size.height - insets.bottom - halfH - 8.0;
         CGPoint c = btn.center;
@@ -611,10 +639,16 @@ static void attachFloatingButtonToWindow(UIWindow *window) {
     });
 }
 
-// --- Глобальная тема Material 3 Gray + отключение двойного тапа ---
+// --- Глобальная тема Material 3 Gray ---
 
 static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
-    if (!view || !isDarkOrLightBg(currentColor)) return nil;
+    if (!view || !currentColor) return nil;
+    if ([currentColor isEqual:m3BgColor()] ||
+        [currentColor isEqual:m3SurfaceColor()] ||
+        [currentColor isEqual:m3PillColor()]) {
+        return nil;
+    }
+    if (!isDarkOrLightBg(currentColor)) return nil;
     if ([view isKindOfClass:[TikTakFloatingButton class]] ||
         [view isKindOfClass:[UIImageView class]] ||
         [view isKindOfClass:[UILabel class]] ||
@@ -889,7 +923,28 @@ static UIColor *targetM3ColorForView(UIView *view, UIColor *currentColor) {
 }
 %end
 
-// --- Очистка кэша ---
+// --- Кэш: подсчёт и очистка ---
+
+static double calculateCacheSizeMB(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    unsigned long long totalBytes = 0;
+
+    NSMutableArray<NSString *> *dirs = [NSMutableArray array];
+    NSString *cachesDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    if (cachesDir) [dirs addObject:cachesDir];
+    NSString *tmpDir = NSTemporaryDirectory();
+    if (tmpDir) [dirs addObject:tmpDir];
+
+    for (NSString *dir in dirs) {
+        NSDirectoryEnumerator *en = [fm enumeratorAtPath:dir];
+        NSString *sub = nil;
+        while ((sub = [en nextObject])) {
+            NSDictionary *attrs = [fm attributesOfItemAtPath:[dir stringByAppendingPathComponent:sub] error:nil];
+            totalBytes += attrs.fileSize;
+        }
+    }
+    return (double)totalBytes / (1024.0 * 1024.0);
+}
 
 static NSString *clearAppCache(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
@@ -924,10 +979,11 @@ static NSString *clearAppCache(void) {
     return [NSString stringWithFormat:@"Очищено %.1f МБ кэша", mb];
 }
 
-// --- Окно настроек TikTak (Material 3 Gray) ---
+// --- Окно настроек TikTak (Material 3 Expressive Gray) ---
 
 @interface ModSettingsViewController : UIViewController
 @property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UILabel *cacheSubtitleLabel;
 @end
 
 @implementation ModSettingsViewController
@@ -937,6 +993,7 @@ static NSString *clearAppCache(void) {
     self.view.tag = kModSettingsViewTag;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     [self rebuildUI];
+    [self updateCacheSizeAsync];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -953,22 +1010,93 @@ static NSString *clearAppCache(void) {
     [super viewDidLayoutSubviews];
     if (self.scrollView && !CGRectEqualToRect(self.scrollView.frame, self.view.bounds)) {
         [self rebuildUI];
+        [self updateCacheSizeAsync];
     }
 }
 
-- (void)addSwitchRowInCard:(UIView *)card y:(CGFloat)y title:(NSString *)title on:(BOOL)isOn action:(SEL)action {
-    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(20, y + 2, card.bounds.size.width - 100, 28)];
+- (void)updateCacheSizeAsync {
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        double mb = calculateCacheSizeMB();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (strongSelf && strongSelf.cacheSubtitleLabel) {
+                strongSelf.cacheSubtitleLabel.text = [NSString stringWithFormat:@"Сейчас занято: %.1f МБ • Нажмите для очистки", mb];
+            }
+        });
+    });
+}
+
+- (UILabel *)makeSectionHeader:(NSString *)title x:(CGFloat)x y:(CGFloat)y {
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(x, y, 280, 18)];
     lbl.text = title;
-    lbl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    lbl.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+    lbl.textColor = m3MutedColor();
+    return lbl;
+}
+
+- (UIView *)makeChip:(NSString *)text active:(BOOL)active x:(CGFloat)x {
+    UILabel *chip = [[UILabel alloc] init];
+    chip.text = text;
+    chip.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
+    chip.textAlignment = NSTextAlignmentCenter;
+    chip.textColor = active ? m3BgColor() : m3SecondaryTextColor();
+    chip.backgroundColor = active ? m3AccentColor() : m3PillColor();
+    chip.layer.cornerRadius = 12.0;
+    chip.layer.masksToBounds = YES;
+    CGSize sz = [chip sizeThatFits:CGSizeMake(200, 24)];
+    chip.frame = CGRectMake(x, 0, sz.width + 20.0, 24.0);
+    return chip;
+}
+
+- (void)addM3SwitchRowInCard:(UIView *)card
+                           y:(CGFloat)y
+                        icon:(NSString *)symbolName
+                       title:(NSString *)title
+                    subtitle:(NSString *)subtitle
+                          on:(BOOL)isOn
+                      action:(SEL)action
+                 showDivider:(BOOL)showDivider {
+    CGFloat w = card.bounds.size.width;
+
+    UIView *iconBox = [[UIView alloc] initWithFrame:CGRectMake(16, y + 12, 36, 36)];
+    iconBox.backgroundColor = m3PillColor();
+    iconBox.layer.cornerRadius = 11.0;
+    [card addSubview:iconBox];
+
+    UIImage *img = [UIImage systemImageNamed:symbolName];
+    UIImageView *iv = [[UIImageView alloc] initWithImage:img];
+    iv.tintColor = isOn ? m3AccentColor() : m3MutedColor();
+    iv.contentMode = UIViewContentModeScaleAspectFit;
+    iv.frame = CGRectMake(8, 8, 20, 20);
+    [iconBox addSubview:iv];
+
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(64, y + 10, w - 134, 20)];
+    lbl.text = title;
+    lbl.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightSemibold];
     lbl.textColor = m3TextColor();
     lbl.adjustsFontSizeToFitWidth = YES;
     [card addSubview:lbl];
 
-    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(card.bounds.size.width - 70, y, 51, 31)];
+    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(64, y + 31, w - 134, 15)];
+    sub.text = subtitle;
+    sub.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
+    sub.textColor = m3SecondaryTextColor();
+    sub.adjustsFontSizeToFitWidth = YES;
+    [card addSubview:sub];
+
+    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(w - 66, y + 15, 51, 31)];
+    sw.transform = CGAffineTransformMakeScale(0.88, 0.88);
     sw.on = isOn;
     sw.onTintColor = m3SwitchOnColor();
     [sw addTarget:self action:action forControlEvents:UIControlEventValueChanged];
     [card addSubview:sw];
+
+    if (showDivider) {
+        UIView *div = [[UIView alloc] initWithFrame:CGRectMake(64, y + 59.5, w - 80, 0.5)];
+        div.backgroundColor = m3DividerColor();
+        [card addSubview:div];
+    }
 }
 
 - (void)rebuildUI {
@@ -979,7 +1107,7 @@ static NSString *clearAppCache(void) {
     UIColor *pillColor   = m3PillColor();
     UIColor *accentColor = m3AccentColor();
     UIColor *textColor   = m3TextColor();
-    CGFloat cornerRadius = 28.0;
+    CGFloat cardRadius   = 26.0;
 
     self.view.backgroundColor = bgColor;
 
@@ -988,113 +1116,209 @@ static NSString *clearAppCache(void) {
 
     self.scrollView = [[UIScrollView alloc] initWithFrame:self.view.bounds];
     self.scrollView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.scrollView.showsVerticalScrollIndicator = NO;
     [self.view addSubview:self.scrollView];
 
-    UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 24, width - 90, 34)];
-    titleLabel.text = @"TikTak • Material 3";
-    titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
-    titleLabel.textColor = accentColor;
-    [self.scrollView addSubview:titleLabel];
+    // --- Hero Header Card ---
+    UIView *heroCard = [[UIView alloc] initWithFrame:CGRectMake(16, 22, width - 32, 110)];
+    heroCard.backgroundColor = cardColor;
+    heroCard.layer.cornerRadius = 28.0;
+    heroCard.layer.borderWidth = 1.0;
+    heroCard.layer.borderColor = m3DividerColor().CGColor;
+    [self.scrollView addSubview:heroCard];
+
+    UIView *logoBadge = [[UIView alloc] initWithFrame:CGRectMake(16, 16, 44, 44)];
+    logoBadge.backgroundColor = pillColor;
+    logoBadge.layer.cornerRadius = 15.0;
+    [heroCard addSubview:logoBadge];
+
+    UIImageView *logoIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"sparkles"]];
+    logoIcon.tintColor = accentColor;
+    logoIcon.contentMode = UIViewContentModeScaleAspectFit;
+    logoIcon.frame = CGRectMake(10, 10, 24, 24);
+    [logoBadge addSubview:logoIcon];
+
+    UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(72, 16, heroCard.bounds.size.width - 130, 24)];
+    titleLabel.text = @"TikTak";
+    titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBold];
+    titleLabel.textColor = textColor;
+    [heroCard addSubview:titleLabel];
+
+    UILabel *subTitle = [[UILabel alloc] initWithFrame:CGRectMake(72, 41, heroCard.bounds.size.width - 130, 16)];
+    subTitle.text = @"Material 3 Gray Edition";
+    subTitle.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    subTitle.textColor = m3SecondaryTextColor();
+    [heroCard addSubview:subTitle];
 
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    closeBtn.frame = CGRectMake(width - 56, 22, 36, 36);
+    closeBtn.frame = CGRectMake(heroCard.bounds.size.width - 52, 18, 34, 34);
     [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
-    closeBtn.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
+    closeBtn.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     closeBtn.backgroundColor = pillColor;
     closeBtn.tintColor = accentColor;
-    closeBtn.layer.cornerRadius = 18;
+    closeBtn.layer.cornerRadius = 17;
     [closeBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:closeBtn];
+    [heroCard addSubview:closeBtn];
 
-    UIView *card1 = [[UIView alloc] initWithFrame:CGRectMake(16, 76, width - 32, 408)];
-    card1.backgroundColor = cardColor;
-    card1.layer.cornerRadius = cornerRadius;
-    [self.scrollView addSubview:card1];
+    // Статус-чипы
+    UIView *chipRow = [[UIView alloc] initWithFrame:CGRectMake(16, 72, heroCard.bounds.size.width - 32, 24)];
+    [heroCard addSubview:chipRow];
 
-    [self addSwitchRowInCard:card1 y:16  title:@"Скачивание без водяных знаков"      on:isNoWatermarkEnabled() action:@selector(wmChanged:)];
-    [self addSwitchRowInCard:card1 y:72  title:@"Блокировка рекламы в ленте"        on:isAdBlockEnabled()     action:@selector(adChanged:)];
-    [self addSwitchRowInCard:card1 y:128 title:@"Отключить лайк двойным тапом"      on:isNoDoubleTapEnabled() action:@selector(doubleTapChanged:)];
-    [self addSwitchRowInCard:card1 y:184 title:@"Отключить вибрацию (Haptics)"      on:isNoHapticsEnabled()   action:@selector(hapticsChanged:)];
-    [self addSwitchRowInCard:card1 y:240 title:@"Подмена региона (вкл. после входа)" on:isRegionSpoofEnabled() action:@selector(spoofChanged:)];
-    [self addSwitchRowInCard:card1 y:296 title:@"Material 3 Gray для всего TikTok"  on:isGlobalM3GrayEnabled() action:@selector(m3Changed:)];
-    [self addSwitchRowInCard:card1 y:352 title:@"Компактная кнопка (только ⚙)"      on:isCompactBtnEnabled()  action:@selector(compactChanged:)];
+    UIView *chip1 = [self makeChip:(isNoWatermarkEnabled() ? @"↓ Без знака" : @"↓ Стандарт") active:isNoWatermarkEnabled() x:0];
+    UIView *chip2 = [self makeChip:(isAdBlockEnabled() ? @"✕ Без рекламы" : @"Реклама") active:isAdBlockEnabled() x:CGRectGetMaxX(chip1.frame) + 6];
+    NSString *regChipText = isRegionSpoofEnabled() ? [NSString stringWithFormat:@"🌐 %@", getTargetRegion()] : @"🌐 Локальный";
+    UIView *chip3 = [self makeChip:regChipText active:isRegionSpoofEnabled() x:CGRectGetMaxX(chip2.frame) + 6];
+    [chipRow addSubview:chip1];
+    [chipRow addSubview:chip2];
+    [chipRow addSubview:chip3];
 
-    UIButtonConfiguration *cacheConfig = [UIButtonConfiguration plainButtonConfiguration];
-    cacheConfig.attributedTitle = [[NSAttributedString alloc] initWithString:@"🗑 Очистить кэш TikTok"
-                                                                  attributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold],
-        NSForegroundColorAttributeName: textColor
-    }];
-    cacheConfig.background.backgroundColor = pillColor;
-    cacheConfig.background.cornerRadius = 24.0;
-    UIButton *clearBtn = [UIButton buttonWithConfiguration:cacheConfig primaryAction:nil];
-    clearBtn.frame = CGRectMake(16, 498, width - 32, 48);
-    [clearBtn addTarget:self action:@selector(clearCacheTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:clearBtn];
+    // --- Секция 1: Видео и лента ---
+    CGFloat yCursor = CGRectGetMaxY(heroCard.frame) + 18;
+    [self.scrollView addSubview:[self makeSectionHeader:@"ВИДЕО И ЛЕНТА" x:24 y:yCursor]];
+    yCursor += 24;
+
+    UIView *cardVideo = [[UIView alloc] initWithFrame:CGRectMake(16, yCursor, width - 32, 180)];
+    cardVideo.backgroundColor = cardColor;
+    cardVideo.layer.cornerRadius = cardRadius;
+    [self.scrollView addSubview:cardVideo];
+
+    [self addM3SwitchRowInCard:cardVideo y:0   icon:@"arrow.down.circle.fill" title:@"Скачивание без знаков"      subtitle:@"Чистое видео в оригинальном качестве" on:isNoWatermarkEnabled() action:@selector(wmChanged:)        showDivider:YES];
+    [self addM3SwitchRowInCard:cardVideo y:60  icon:@"eye.slash.fill"         title:@"Блокировка рекламы"         subtitle:@"Убирает спонсорские ролики из ленты"  on:isAdBlockEnabled()     action:@selector(adChanged:)        showDivider:YES];
+    [self addM3SwitchRowInCard:cardVideo y:120 icon:@"hand.tap.fill"          title:@"Без лайка двойным тапом"    subtitle:@"Защита от случайных лайков"          on:isNoDoubleTapEnabled() action:@selector(doubleTapChanged:) showDivider:NO];
+
+    // --- Секция 2: Интерфейс и система ---
+    yCursor = CGRectGetMaxY(cardVideo.frame) + 18;
+    [self.scrollView addSubview:[self makeSectionHeader:@"ИНТЕРФЕЙС И СИСТЕМА" x:24 y:yCursor]];
+    yCursor += 24;
+
+    UIView *cardSys = [[UIView alloc] initWithFrame:CGRectMake(16, yCursor, width - 32, 240)];
+    cardSys.backgroundColor = cardColor;
+    cardSys.layer.cornerRadius = cardRadius;
+    [self.scrollView addSubview:cardSys];
+
+    [self addM3SwitchRowInCard:cardSys y:0   icon:@"paintbrush.fill" title:@"Material 3 Gray для TikTok" subtitle:@"Единая серая палитра интерфейса"     on:isGlobalM3GrayEnabled() action:@selector(m3Changed:)      showDivider:YES];
+    [self addM3SwitchRowInCard:cardSys y:60  icon:@"gear"            title:@"Компактная кнопка (⚙)"      subtitle:@"Маленький кружок вместо широкой пилюли" on:isCompactBtnEnabled()   action:@selector(compactChanged:) showDivider:YES];
+    [self addM3SwitchRowInCard:cardSys y:120 icon:@"bolt.slash.fill" title:@"Отключить вибрацию"         subtitle:@"Тихий режим без Haptics-откликов"    on:isNoHapticsEnabled()    action:@selector(hapticsChanged:) showDivider:YES];
+    [self addM3SwitchRowInCard:cardSys y:180 icon:@"globe"           title:@"Подмена региона"            subtitle:@"Включайте уже после входа в аккаунт" on:isRegionSpoofEnabled()  action:@selector(spoofChanged:)   showDivider:NO];
+
+    // --- Секция 3: Память (Очистка кэша) ---
+    yCursor = CGRectGetMaxY(cardSys.frame) + 18;
+    [self.scrollView addSubview:[self makeSectionHeader:@"ПАМЯТЬ" x:24 y:yCursor]];
+    yCursor += 24;
+
+    UIButton *clearCardBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    clearCardBtn.frame = CGRectMake(16, yCursor, width - 32, 62);
+    clearCardBtn.backgroundColor = cardColor;
+    clearCardBtn.layer.cornerRadius = 24.0;
+    [clearCardBtn addTarget:self action:@selector(clearCacheTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:clearCardBtn];
+
+    UIView *trashBox = [[UIView alloc] initWithFrame:CGRectMake(16, 13, 36, 36)];
+    trashBox.backgroundColor = pillColor;
+    trashBox.layer.cornerRadius = 11.0;
+    trashBox.userInteractionEnabled = NO;
+    [clearCardBtn addSubview:trashBox];
+
+    UIImageView *trashIv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"trash.fill"]];
+    trashIv.tintColor = accentColor;
+    trashIv.contentMode = UIViewContentModeScaleAspectFit;
+    trashIv.frame = CGRectMake(8, 8, 20, 20);
+    [trashBox addSubview:trashIv];
+
+    UILabel *cacheTitle = [[UILabel alloc] initWithFrame:CGRectMake(64, 11, clearCardBtn.bounds.size.width - 80, 20)];
+    cacheTitle.text = @"Очистить кэш TikTok";
+    cacheTitle.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightSemibold];
+    cacheTitle.textColor = textColor;
+    cacheTitle.userInteractionEnabled = NO;
+    [clearCardBtn addSubview:cacheTitle];
+
+    self.cacheSubtitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(64, 32, clearCardBtn.bounds.size.width - 80, 15)];
+    self.cacheSubtitleLabel.text = @"Подсчёт размера кэша...";
+    self.cacheSubtitleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
+    self.cacheSubtitleLabel.textColor = m3SecondaryTextColor();
+    self.cacheSubtitleLabel.userInteractionEnabled = NO;
+    [clearCardBtn addSubview:self.cacheSubtitleLabel];
+
+    // --- Секция 4: 2-колоночная сетка регионов ---
+    yCursor = CGRectGetMaxY(clearCardBtn.frame) + 18;
+    [self.scrollView addSubview:[self makeSectionHeader:[NSString stringWithFormat:@"РЕГИОН ЛЕНТЫ (%@)", getTargetRegion()] x:24 y:yCursor]];
+    yCursor += 24;
 
     NSArray<NSDictionary<NSString *, NSString *> *> *regions = allRegions();
-    CGFloat card2Height = 64.0 + regions.count * 46.0;
-    UIView *card2 = [[UIView alloc] initWithFrame:CGRectMake(16, 560, width - 32, card2Height)];
-    card2.backgroundColor = cardColor;
-    card2.layer.cornerRadius = cornerRadius;
-    [self.scrollView addSubview:card2];
+    NSInteger rows = (regions.count + 1) / 2;
+    CGFloat gridCardH = 24.0 + rows * 52.0;
+
+    UIView *cardReg = [[UIView alloc] initWithFrame:CGRectMake(16, yCursor, width - 32, gridCardH)];
+    cardReg.backgroundColor = cardColor;
+    cardReg.layer.cornerRadius = cardRadius;
+    [self.scrollView addSubview:cardReg];
 
     NSString *currentRegion = getTargetRegion();
-    UILabel *regHeader = [[UILabel alloc] initWithFrame:CGRectMake(20, 16, card2.bounds.size.width - 40, 24)];
-    regHeader.text = [NSString stringWithFormat:@"Регион ленты (Сейчас: %@)", currentRegion];
-    regHeader.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-    regHeader.textColor = accentColor;
-    [card2 addSubview:regHeader];
+    CGFloat colW = (cardReg.bounds.size.width - 32.0 - 8.0) / 2.0;
 
     for (NSInteger i = 0; i < (NSInteger)regions.count; i++) {
         NSDictionary *reg = regions[i];
         BOOL isSelected = [currentRegion isEqualToString:reg[@"code"]];
         UIColor *btnTextColor = isSelected ? bgColor : textColor;
 
+        NSInteger row = i / 2;
+        NSInteger col = i % 2;
+        CGFloat bx = 16.0 + col * (colW + 8.0);
+        CGFloat by = 16.0 + row * 52.0;
+
+        NSString *labelStr = isSelected
+            ? [NSString stringWithFormat:@"✓ %@ %@", reg[@"flag"], reg[@"name"]]
+            : [NSString stringWithFormat:@"%@ %@", reg[@"flag"], reg[@"name"]];
+
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
-        config.attributedTitle = [[NSAttributedString alloc] initWithString:reg[@"name"]
+        config.attributedTitle = [[NSAttributedString alloc] initWithString:labelStr
                                                                  attributes:@{
-            NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightMedium],
+            NSFontAttributeName: [UIFont systemFontOfSize:13.5 weight:(isSelected ? UIFontWeightBold : UIFontWeightMedium)],
             NSForegroundColorAttributeName: btnTextColor
         }];
-        config.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 0, 16);
+        config.contentInsets = NSDirectionalEdgeInsetsMake(0, 12, 0, 10);
         config.background.backgroundColor = isSelected ? accentColor : pillColor;
-        config.background.cornerRadius = 20.0;
+        config.background.cornerRadius = 18.0;
 
         UIButton *btn = [UIButton buttonWithConfiguration:config primaryAction:nil];
-        btn.frame = CGRectMake(16, 50 + i * 46, card2.bounds.size.width - 32, 40);
+        btn.frame = CGRectMake(bx, by, colW, 44);
         btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
         btn.tag = i;
         [btn addTarget:self action:@selector(regionButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [card2 addSubview:btn];
+        [cardReg addSubview:btn];
     }
 
-    self.scrollView.contentSize = CGSizeMake(width, CGRectGetMaxY(card2.frame) + 32);
+    self.scrollView.contentSize = CGSizeMake(width, CGRectGetMaxY(cardReg.frame) + 34);
 }
 
 - (void)wmChanged:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModNoWatermarkKey];
     refreshSettingsCache();
+    [self rebuildUI];
 }
 
 - (void)adChanged:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModAdBlockKey];
     refreshSettingsCache();
+    [self rebuildUI];
 }
 
 - (void)doubleTapChanged:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModNoDoubleTapKey];
     refreshSettingsCache();
+    [self rebuildUI];
 }
 
 - (void)hapticsChanged:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModNoHapticsKey];
     refreshSettingsCache();
+    [self rebuildUI];
 }
 
 - (void)spoofChanged:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModRegionSpoofKey];
     refreshSettingsCache();
+    [self rebuildUI];
 }
 
 - (void)m3Changed:(UISwitch *)sender {
@@ -1107,10 +1331,12 @@ static NSString *clearAppCache(void) {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:kModCompactBtnKey];
     refreshSettingsCache();
     [[TikTakFloatingButton sharedButton] applyStyle];
+    [self rebuildUI];
 }
 
 - (void)clearCacheTapped {
     NSString *msg = clearAppCache();
+    [self updateCacheSizeAsync];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"TikTak"
                                                                    message:msg
                                                             preferredStyle:UIAlertControllerStyleAlert];
@@ -1167,6 +1393,12 @@ static void openModSettings(void) {
 
         ModSettingsViewController *settingsVC = [[ModSettingsViewController alloc] init];
         settingsVC.modalPresentationStyle = UIModalPresentationPageSheet;
+        UISheetPresentationController *sheet = settingsVC.sheetPresentationController;
+        if (sheet) {
+            sheet.detents = @[UISheetPresentationControllerDetent.largeDetent, UISheetPresentationControllerDetent.mediumDetent];
+            sheet.prefersGrabberVisible = YES;
+            sheet.preferredCornerRadius = 32.0;
+        }
         [topVC presentViewController:settingsVC animated:YES completion:nil];
     });
 }
