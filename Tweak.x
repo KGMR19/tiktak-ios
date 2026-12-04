@@ -13,10 +13,6 @@
 - (id)playURL;
 @end
 
-@interface AWEUserProfileViewController : UIViewController
-- (void)openModFromProfile;
-@end
-
 static NSString * const kModRegionKey       = @"TikTak_Region";
 static NSString * const kModMccMncKey       = @"TikTak_MccMnc";
 static NSString * const kModNoWatermarkKey  = @"TikTak_NoWatermark";
@@ -27,15 +23,17 @@ static os_unfair_lock gSettingsLock = OS_UNFAIR_LOCK_INIT;
 static NSString *gTargetRegion = @"US";
 static NSString *gTargetMccMnc = @"310410";
 static BOOL gNoWatermark  = YES;
-static BOOL gRegionSpoof  = YES;
+static BOOL gRegionSpoof  = NO; // Выключено по умолчанию, чтобы не мешать входу
 static BOOL gGlobalM3Gray = YES;
+
+static void openModSettings(void);
 
 static void refreshSettingsCache(void) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *region = [defaults stringForKey:kModRegionKey] ?: @"US";
     NSString *mcc    = [defaults stringForKey:kModMccMncKey] ?: @"310410";
     BOOL noWM        = ([defaults objectForKey:kModNoWatermarkKey]  == nil) ? YES : [defaults boolForKey:kModNoWatermarkKey];
-    BOOL spoof       = ([defaults objectForKey:kModRegionSpoofKey]  == nil) ? YES : [defaults boolForKey:kModRegionSpoofKey];
+    BOOL spoof       = ([defaults objectForKey:kModRegionSpoofKey]  == nil) ? NO  : [defaults boolForKey:kModRegionSpoofKey];
     BOOL m3Gray      = ([defaults objectForKey:kModGlobalM3GrayKey] == nil) ? YES : [defaults boolForKey:kModGlobalM3GrayKey];
 
     os_unfair_lock_lock(&gSettingsLock);
@@ -82,7 +80,7 @@ static BOOL isGlobalM3GrayEnabled(void) {
     return val;
 }
 
-// --- Палитра Material 3 Gray (заметный серый тон) ---
+// --- Палитра Material 3 Gray ---
 
 static UIColor *m3BgColor(void) {
     static UIColor *c = nil;
@@ -130,7 +128,6 @@ static BOOL isOpaqueDarkColor(UIColor *color) {
     if (!color) return NO;
     CGFloat r = 0, g = 0, b = 0, a = 0;
     if ([color getRed:&r green:&g blue:&b alpha:&a]) {
-        // Ловит #000000, #121212, #161823, но НЕ трогает m3BgColor (r=0.12) и m3SurfaceColor (r=0.17)
         return (a >= 0.95 && r < 0.105 && g < 0.105 && b < 0.15);
     }
     CGFloat w = 0;
@@ -140,7 +137,7 @@ static BOOL isOpaqueDarkColor(UIColor *color) {
     return NO;
 }
 
-static BOOL isPlayerOrMediaClass(const char *clsName) {
+static BOOL isExcludedClass(const char *clsName) {
     if (!clsName) return YES;
     return (strstr(clsName, "Play") != NULL ||
             strstr(clsName, "Video") != NULL ||
@@ -153,10 +150,15 @@ static BOOL isPlayerOrMediaClass(const char *clsName) {
             strstr(clsName, "Gradient") != NULL ||
             strstr(clsName, "Metal") != NULL ||
             strstr(clsName, "Render") != NULL ||
-            strstr(clsName, "Feed") != NULL);
+            strstr(clsName, "Feed") != NULL ||
+            strstr(clsName, "Captcha") != NULL ||
+            strstr(clsName, "Passport") != NULL ||
+            strstr(clsName, "Login") != NULL ||
+            strstr(clsName, "Auth") != NULL ||
+            strstr(clsName, "WebView") != NULL);
 }
 
-// --- Подмена региона (с исключением авторизации и регистрации) ---
+// --- Подмена региона ---
 
 static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     if (!isRegionSpoofEnabled() || !originalURL || originalURL.query.length == 0) return originalURL;
@@ -245,7 +247,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
-// --- Разблокировка скачивания без водяного знака ---
+// --- Разблокировка скачивания ---
 
 %hook AWEAwemeModel
 - (BOOL)preventDownload {
@@ -276,7 +278,102 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 }
 %end
 
-// --- Глобальная тема Material 3 Gray для всего TikTok ---
+// --- Плавающая кнопка TikTak ---
+
+@interface TikTakFloatingButton : UIButton
++ (instancetype)sharedButton;
+@end
+
+@implementation TikTakFloatingButton
+
++ (instancetype)sharedButton {
+    static TikTakFloatingButton *btn = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        btn = [TikTakFloatingButton buttonWithType:UIButtonTypeSystem];
+        btn.frame = CGRectMake(16, 110, 88, 34);
+        [btn setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
+        btn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+        btn.backgroundColor = [m3PillColor() colorWithAlphaComponent:0.92];
+        [btn setTitleColor:m3AccentColor() forState:UIControlStateNormal];
+        btn.layer.cornerRadius = 17;
+        btn.layer.borderWidth = 1.0;
+        btn.layer.borderColor = [m3MutedColor() colorWithAlphaComponent:0.35].CGColor;
+        btn.layer.zPosition = 9999;
+
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        if ([defaults objectForKey:@"TikTak_BtnX"] && [defaults objectForKey:@"TikTak_BtnY"]) {
+            CGFloat x = [defaults doubleForKey:@"TikTak_BtnX"];
+            CGFloat y = [defaults doubleForKey:@"TikTak_BtnY"];
+            btn.center = CGPointMake(x, y);
+        }
+
+        [btn addTarget:btn action:@selector(buttonTapped) forControlEvents:UIControlEventTouchUpInside];
+
+        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:btn action:@selector(handlePan:)];
+        [btn addGestureRecognizer:pan];
+    });
+    return btn;
+}
+
+- (void)buttonTapped {
+    openModSettings();
+}
+
+- (void)handlePan:(UIPanGestureRecognizer *)pan {
+    UIView *superview = self.superview;
+    if (!superview) return;
+
+    CGPoint translation = [pan translationInView:superview];
+    CGPoint newCenter = CGPointMake(self.center.x + translation.x, self.center.y + translation.y);
+
+    UIEdgeInsets insets = superview.safeAreaInsets;
+    CGFloat halfW = self.bounds.size.width / 2.0;
+    CGFloat halfH = self.bounds.size.height / 2.0;
+
+    CGFloat minX = insets.left + halfW + 8.0;
+    CGFloat maxX = superview.bounds.size.width - insets.right - halfW - 8.0;
+    CGFloat minY = insets.top + halfH + 8.0;
+    CGFloat maxY = superview.bounds.size.height - insets.bottom - halfH - 8.0;
+
+    if (maxX > minX) newCenter.x = MAX(minX, MIN(maxX, newCenter.x));
+    if (maxY > minY) newCenter.y = MAX(minY, MIN(maxY, newCenter.y));
+
+    self.center = newCenter;
+    [pan setTranslation:CGPointZero inView:superview];
+
+    if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        [defaults setDouble:self.center.x forKey:@"TikTak_BtnX"];
+        [defaults setDouble:self.center.y forKey:@"TikTak_BtnY"];
+    }
+}
+
+@end
+
+static void attachFloatingButtonToWindow(UIWindow *window) {
+    if (!window || window.windowLevel != UIWindowLevelNormal || !window.rootViewController) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        TikTakFloatingButton *btn = [TikTakFloatingButton sharedButton];
+        if (btn.superview != window) {
+            [window addSubview:btn];
+        }
+        UIEdgeInsets insets = window.safeAreaInsets;
+        CGFloat halfW = btn.bounds.size.width / 2.0;
+        CGFloat halfH = btn.bounds.size.height / 2.0;
+        CGFloat minX = insets.left + halfW + 8.0;
+        CGFloat maxX = window.bounds.size.width - insets.right - halfW - 8.0;
+        CGFloat minY = insets.top + halfH + 8.0;
+        CGFloat maxY = window.bounds.size.height - insets.bottom - halfH - 8.0;
+        CGPoint c = btn.center;
+        if (maxX > minX) c.x = MAX(minX, MIN(maxX, c.x));
+        if (maxY > minY) c.y = MAX(minY, MIN(maxY, c.y));
+        btn.center = c;
+        [window bringSubviewToFront:btn];
+    });
+}
+
+// --- Глобальная тема Material 3 Gray ---
 
 %hook UIColor
 + (UIColor *)systemBackgroundColor {
@@ -309,6 +406,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || !isGlobalM3GrayEnabled()) return;
+    if ([self isKindOfClass:[TikTakFloatingButton class]]) return;
 
     const char *clsName = class_getName([self class]);
     if (!clsName) return;
@@ -337,7 +435,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     }
 
     if ((strncmp(clsName, "AWE", 3) == 0 || strncmp(clsName, "TTK", 3) == 0) &&
-        !isPlayerOrMediaClass(clsName) &&
+        !isExcludedClass(clsName) &&
         isOpaqueDarkColor(self.backgroundColor)) {
         CGFloat h = self.bounds.size.height;
         if (h > 40.0 && h < 140.0) {
@@ -356,7 +454,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
 
     const char *clsName = class_getName([self class]);
     if (!clsName || strncmp(clsName, "UI", 2) == 0) return;
-    if (isPlayerOrMediaClass(clsName)) return;
+    if (isExcludedClass(clsName)) return;
 
     if (isOpaqueDarkColor(self.view.backgroundColor)) {
         self.view.backgroundColor = m3BgColor();
@@ -443,6 +541,16 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [self rebuildUI];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [TikTakFloatingButton sharedButton].hidden = YES;
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [TikTakFloatingButton sharedButton].hidden = NO;
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     if (self.scrollView && !CGRectEqualToRect(self.scrollView.frame, self.view.bounds)) {
@@ -505,7 +613,7 @@ static NSURL *rewriteTikTokURL(NSURL *originalURL) {
     [card1 addSubview:wmSwitch];
 
     UILabel *spoofLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, card1.bounds.size.width - 100, 28)];
-    spoofLabel.text = @"Подмена региона (выкл. для входа)";
+    spoofLabel.text = @"Подмена региона (вкл. после входа)";
     spoofLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     spoofLabel.textColor = textColor;
     spoofLabel.adjustsFontSizeToFitWidth = YES;
@@ -649,65 +757,20 @@ static void openModSettings(void) {
     });
 }
 
-%hook AWEUserProfileViewController
-
-- (void)viewDidAppear:(BOOL)animated {
-    %orig;
-    if (isGlobalM3GrayEnabled()) {
-        self.view.backgroundColor = m3BgColor();
-    }
-    UIButton *modBtn = (UIButton *)[self.view viewWithTag:998877];
-    if (!modBtn) {
-        modBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-        modBtn.tag = 998877;
-        [modBtn setTitle:@"⚙ TikTak" forState:UIControlStateNormal];
-        modBtn.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-        modBtn.backgroundColor = m3PillColor();
-        [modBtn setTitleColor:m3AccentColor() forState:UIControlStateNormal];
-        modBtn.layer.cornerRadius = 17;
-        [modBtn addTarget:self action:@selector(openModFromProfile) forControlEvents:UIControlEventTouchUpInside];
-        [self.view addSubview:modBtn];
-    }
-    CGFloat topOffset = self.view.safeAreaInsets.top > 0 ? self.view.safeAreaInsets.top + 8 : 54;
-    modBtn.frame = CGRectMake(16, topOffset, 88, 34);
-    [self.view bringSubviewToFront:modBtn];
-}
-
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIView *modBtn = [self.view viewWithTag:998877];
-    if (modBtn) {
-        CGFloat topOffset = self.view.safeAreaInsets.top > 0 ? self.view.safeAreaInsets.top + 8 : 54;
-        modBtn.frame = CGRectMake(16, topOffset, 88, 34);
-        [self.view bringSubviewToFront:modBtn];
-    }
-}
-
-%new
-- (void)openModFromProfile {
-    openModSettings();
-}
-
-%end
-
 %hook UIWindow
 - (void)makeKeyAndVisible {
     %orig;
     if (isGlobalM3GrayEnabled()) {
         self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     }
+    attachFloatingButtonToWindow(self);
 }
 - (void)becomeKeyWindow {
     %orig;
     if (isGlobalM3GrayEnabled()) {
         self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     }
-}
-- (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event {
-    %orig;
-    if (motion == UIEventSubtypeMotionShake) {
-        openModSettings();
-    }
+    attachFloatingButtonToWindow(self);
 }
 %end
 
